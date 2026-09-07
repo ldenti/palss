@@ -5,8 +5,15 @@ from matplotlib.patches import Patch
 import seaborn as sns
 from matplotlib.ticker import FuncFormatter
 
-sns.set_theme()
+# sns.set_theme()
 # sns.set_style("whitegrid")
+custom_params = {
+    "axes.spines.right": False,
+    "axes.spines.top": False,
+    "axes.grid": True,
+    "axes.grid.axis": "y",
+}
+sns.set_theme(style="ticks", rc=custom_params)
 
 
 def clean_df(df):
@@ -26,7 +33,7 @@ def clean_df(df):
     df.loc[df["tool"].eq("palss-d0.5-w2"), "tool"] = "palss"
     df.loc[df["tool"].eq("original-full"), "tool"] = "Truth"
     df.loc[df["tool"].eq("mgcactus"), "tool"] = "MGC"
-    df.loc[df["tool"].eq("mgcactus-real"), "tool"] = "MGCr"
+    df.loc[df["tool"].eq("mgcactus-real"), "tool"] = "MGC (real)"
 
     return df
 
@@ -138,7 +145,7 @@ def main():
     x_name = "coverage"
     hue_name = "tool"
     x_order = [5, 10, 15]
-    hue_order = ["Truth", "palss", "MGC"]
+    hue_order = ["palss", "MGC", "Truth"]
 
     soft_palette = sns.color_palette("pastel", n_colors=len(hue_order))
     palette = sns.color_palette("bright", n_colors=len(hue_order))

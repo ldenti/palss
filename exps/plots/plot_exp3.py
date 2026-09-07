@@ -11,8 +11,16 @@ import venn
 # from matplotlib_venn import venn2
 # from matplotlib_venn.layout.venn2 import DefaultLayoutAlgorithm
 
-sns.set_theme()
+# sns.set_theme()
 # sns.set_style("whitegrid")
+custom_params = {
+    "axes.spines.right": False,
+    "axes.spines.top": False,
+    "axes.grid": True,
+    "axes.grid.axis": "y",
+}
+sns.set_theme(style="ticks", rc=custom_params)
+# plt.rcParams.update({"font.size": 18})
 
 
 def main():

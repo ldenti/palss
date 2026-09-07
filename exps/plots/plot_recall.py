@@ -4,8 +4,15 @@ import matplotlib.pyplot as plt
 from matplotlib.patches import Patch
 import seaborn as sns
 
-sns.set_theme()
+# sns.set_theme()
 # sns.set_style("whitegrid")
+custom_params = {
+    "axes.spines.right": False,
+    "axes.spines.top": False,
+    "axes.grid": True,
+    "axes.grid.axis": "y",
+}
+sns.set_theme(style="ticks", rc=custom_params)
 
 
 def main():

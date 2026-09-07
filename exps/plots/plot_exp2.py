@@ -5,9 +5,12 @@ from matplotlib.patches import Patch
 import seaborn as sns
 import numpy as np
 
-sns.set_theme()
+# sns.set_theme()
 # sns.set_style("whitegrid")
-plt.rcParams.update({"font.size": 18})
+custom_params = {"axes.spines.right": False, "axes.spines.top": False}
+sns.set_theme(style="ticks", rc=custom_params)
+# plt.rcParams.update({"font.size": 18})
+
 
 def get_pr(pdf, rdf, label):
     pdf.loc[pdf["qual"] == -1, "qual"] = 0
@@ -42,22 +45,19 @@ def get_pr(pdf, rdf, label):
 
 def clean_df(df):
     tools = {
-        "mgcactus" : "MGC",
-        "mgcactus-real" : "MGC (r)"
-        "original-full" : "Truth",
+        "mgcactus": "MGC",
+        "mgcactus-real": "MGC (real)",
+        "original-full": "Truth",
         # "palss-d0.1-w2",
         # "palss-d0.25-w2",
         # "palss-d0.33-w2",
-        "palss-d0.5-w2" : "palss",
+        "palss-d0.5-w2": "palss",
         # "palss-d0.5",
-    ]
+    }
     df = df[df["tool"].isin(tools)]
     df["tool"] = df["tool"].map(tools)
 
-    df = df.rename(columns={
-        "tool": "Graph",
-        "coverage": "Coverage"
-    })
+    df = df.rename(columns={"tool": "Graph", "coverage": "Coverage"})
 
     return df
 
@@ -87,8 +87,12 @@ def main():
     rdf = rdf[rdf["n"].isin([8, 32, 64])]
 
     df_all = get_pr(pdf, rdf, "All")
-    df_smp = get_pr(pdf[pdf["type"] == "Simple"], rdf[rdf["type"] == "Simple"], "Simple")
-    df_cpx = get_pr(pdf[pdf["type"] == "Complex"], rdf[rdf["type"] == "Complex"], "Complex")
+    df_smp = get_pr(
+        pdf[pdf["type"] == "Simple"], rdf[rdf["type"] == "Simple"], "Simple"
+    )
+    df_cpx = get_pr(
+        pdf[pdf["type"] == "Complex"], rdf[rdf["type"] == "Complex"], "Complex"
+    )
 
     df = pd.concat([df_all, df_smp, df_cpx])
     df = clean_df(df)
@@ -100,9 +104,9 @@ def main():
     nn = len(Ns) if len(Ns) > 1 else 2
 
     # XXX: order is hardcoded
-    # x_order = ["Truth", "palss", "MGC", "MGCr"]
-    x_order = ["Truth", "palss", "MGC"]
-    hue_order = [5, 10, 15]
+    hue_order = ["palss", "MGC", "Truth"]
+    # x_order = ["Truth", "palss", "MGC"]
+    # hue_order = [5, 10, 15]
 
     # soft_palette = sns.color_palette("pastel", n_colors=len(hue_order))
     # palette = sns.color_palette("bright", n_colors=len(hue_order))
@@ -117,10 +121,23 @@ def main():
                 x="P",
                 y="R",
                 hue="Graph",
+                hue_order=hue_order,
                 style="Coverage",
                 s=75,
                 ax=ax,
                 legend=True if row == 2 and col == 2 else False,
+            )
+            sns.lineplot(
+                data=subdf,
+                x="P",
+                y="R",
+                hue="Graph",
+                hue_order=hue_order,
+                # style="Coverage",
+                # s=75,
+                sort=False,
+                ax=ax,
+                legend=False,  # True if row == 2 and col == 2 else False,
             )
 
             # F1 iso-curves
@@ -154,7 +171,6 @@ def main():
             ax.set_xlabel("")
     fig.supxlabel("Correctness (% supported bases)")
     fig.supylabel("Completeness (% perfect alignments)")
-
 
     if args.title != "":
         plt.suptitle(args.title)

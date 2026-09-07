@@ -6,8 +6,13 @@ import seaborn as sns
 from functools import reduce
 import numpy as np
 
-sns.set_theme()
+
+# sns.set_theme()
 # sns.set_style("whitegrid")
+custom_params = {"axes.spines.right": False, "axes.spines.top": False}
+sns.set_theme(style="ticks", rc=custom_params)
+# plt.rcParams.update({"font.size": 18})
+
 
 def get_pr(pdf, rdf, label):
     pdf.loc[pdf["qual"] == -1, "qual"] = 0
@@ -39,6 +44,7 @@ def get_pr(pdf, rdf, label):
     df["type"] = label
     return df
 
+
 def clean_df(df):
     tools = [
         "mgcactus",
@@ -58,12 +64,10 @@ def clean_df(df):
     df.loc[df["tool"].eq("mgcactus"), "tool"] = "MGC"
     df.loc[df["tool"].eq("mgcactus-real"), "tool"] = "MGCr"
 
-    df = df.rename(columns={
-        "tool": "Graph",
-        "coverage": "Coverage"
-    })
+    df = df.rename(columns={"tool": "Graph", "coverage": "Coverage"})
 
     return df
+
 
 def load_df(pt, rt, sample, c, cov, l):
     pdf = pd.read_csv(pt)
@@ -80,13 +84,18 @@ def load_df(pt, rt, sample, c, cov, l):
 
     df_all = get_pr(pdf, rdf, "All")
     df_all["Sample"] = sample
-    df_smp = get_pr(pdf[pdf["type"] == "Simple"], rdf[rdf["type"] == "Simple"], "Simple")
+    df_smp = get_pr(
+        pdf[pdf["type"] == "Simple"], rdf[rdf["type"] == "Simple"], "Simple"
+    )
     df_smp["Sample"] = sample
-    df_cpx = get_pr(pdf[pdf["type"] == "Complex"], rdf[rdf["type"] == "Complex"], "Complex")
+    df_cpx = get_pr(
+        pdf[pdf["type"] == "Complex"], rdf[rdf["type"] == "Complex"], "Complex"
+    )
     df_cpx["Sample"] = sample
 
     df = pd.concat([df_all, df_smp, df_cpx])
     return clean_df(df)
+
 
 # def load_p(fp, name, cov, l):
 #     pdf = pd.read_csv(fp)
@@ -162,7 +171,7 @@ def main():
 
     df1 = load_df(args.PT1, args.RT1, args.x, args.cov, args.coverage, args.l)
     df2 = load_df(args.PT2, args.RT2, args.y, args.cov, args.coverage, args.l)
-    
+
     df = pd.concat([df1, df2])
     print(df)
 
@@ -172,9 +181,7 @@ def main():
     nn = len(Ns) if len(Ns) > 1 else 2
 
     # XXX: order is hardcoded
-    # x_order = ["Truth", "palss", "MGC", "MGCr"]
-    x_order = ["Truth", "palss", "MGC"]
-    hue_order = [5, 10, 15]
+    hue_order = ["palss", "MGC", "Truth", "MGCr"]
 
     # soft_palette = sns.color_palette("pastel", n_colors=len(hue_order))
     # palette = sns.color_palette("bright", n_colors=len(hue_order))
@@ -189,6 +196,7 @@ def main():
                 x="P",
                 y="R",
                 hue="Graph",
+                hue_order=hue_order,
                 style="Sample",
                 s=75,
                 ax=ax,
