@@ -99,34 +99,35 @@ def main_fa():
     missed = pd.DataFrame(missed, columns=["Length", "Type"])
 
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11, 6))
+    # ax1, ax2 = ax2, ax1
 
+    sns.barplot(data=df, x="Chromosome", y="Length", color="black", ax=ax1)
+    sns.barplot(data=df, x="Chromosome", y="Missed", color="red", ax=ax1)
+    #
     sns.histplot(
         data=missed,
         x="Length",
         hue="Type",
         multiple="stack",
         binrange=(0, 150000),
-        ax=ax1,
+        ax=ax2,
     )
-    #
-    sns.barplot(data=df, x="Chromosome", y="Length", color="black", ax=ax2)
-    sns.barplot(data=df, x="Chromosome", y="Missed", color="red", ax=ax2)
 
-    xticks = ax2.get_xticks()
-    xticklabels = [t.get_text() for t in ax2.get_xticklabels()]
+    xticks = ax1.get_xticks()
+    xticklabels = [t.get_text() for t in ax1.get_xticklabels()]
 
     labels = {}
     for t in df.itertuples():
         labels[t.Chromosome] = round(t._4 * 100, 2)
 
-    for p in ax2.patches[len(data) :]:
+    for p in ax1.patches[len(data) :]:
         x = p.get_x() + p.get_width() / 2 + 0.1
         height = p.get_height()
 
         closest_idx = (abs(xticks - x)).argmin()
         xticklabel = xticklabels[closest_idx]
         label = labels[xticklabel]
-        ax2.annotate(
+        ax1.annotate(
             str(label),
             xy=(x, height),
             xytext=(0, 6),
@@ -141,9 +142,9 @@ def main_fa():
     ax1.set_title("(a)")
     ax2.set_title("(b)")
     for label in ax1.get_xticklabels():
-        label.set_rotation(30)
-    for label in ax2.get_xticklabels():
         label.set_rotation(45)
+    for label in ax2.get_xticklabels():
+        label.set_rotation(30)
 
     plt.tight_layout()
     plt.show()

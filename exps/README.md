@@ -69,6 +69,7 @@ snakemake -c32 -p --use-conda -s augment.smk --configfile config/exp2.yaml --kee
 
 ```
 python3 ./plots/plot_exp2.py ${SMK_WD}/support.csv ${SMK_WD}/nm.csv
+python3 ./plots/plot_exp2.venn.py ${SMK_WD}/nm.csv
 python3 ./plots/plot_exp2.supp.py ${SMK_WD}/support.csv ${SMK_WD}/nm.csv
 python3 ./plots/plot_recall.py --nm 25 --steps 1 ${SMK_WD}/nm.csv
 python3 ./plots/plot_exp2.wsample.py -x HG03742 -y HG01993 ${HG03742_WD}/support.csv ${HG03742_WD}/nm.csv ${HG01993_WD}/support.csv ${HG01993_WD}/nm.csv
