@@ -27,6 +27,7 @@ message(STATUS "libhandlegraph will be built from source")
 ExternalProject_Add(lhg
     GIT_REPOSITORY https://github.com/vgteam/libhandlegraph.git
     GIT_TAG b95f7637968b4c8c3c4d1bad13aaa1835c607fe0
+    # GIT_TAG ec2da41d955e30366b6366b8760fd8646e2c0000 # Oct 27, 2025 - same used in libbdsg
     CMAKE_ARGS -DCMAKE_INSTALL_PREFIX=${CMAKE_SOURCE_DIR} -DCMAKE_INSTALL_LIBDIR=${LIB_DIR}
 )
 
@@ -34,7 +35,10 @@ ExternalProject_Add(lhg
 message(STATUS "sdsl-lite will be built from source")
 ExternalProject_Add(sdsl
     GIT_REPOSITORY https://github.com/vgteam/sdsl-lite.git
-    GIT_TAG 349de444ded81547cb55a718abeada41960531b5
+    # GIT_TAG a4c77d4ee040344ee8c0cd185b1d26a3c3a95436 # v2.4.0
+    # GIT_TAG 0b861c7f78ecfc2b55c930f3ed669a6a3fdb5a0c # Oct 10, 2026
+    # GIT_TAG 30feec1a1cf070df83bce7d880c2283ded96ae40 # v2.3.1, same used in libbdsg
+    GIT_TAG 349de444ded81547cb55a718abeada41960531b5 # Oct 28, 2025
     BUILD_IN_SOURCE 1
     UPDATE_COMMAND ""
     CONFIGURE_COMMAND ""
@@ -48,11 +52,15 @@ SET(SDSL_SRC_DIR ${SOURCE_DIR})
 message(STATUS "gbwt will be built from source")
 ExternalProject_Add(gbwt
     GIT_REPOSITORY https://github.com/jltsiren/gbwt.git
-    GIT_TAG 9e92e4f11bafcb1df92df9adf5991199c0f09f61
+    # GIT_TAG c2e0199694fe41ec46c61c201c6ae0cd7dd08783 # v1.6
+    # GIT_TAG 4c1b5acf0e3da28b0d1402e0b6737e4142c315b4 # v1.5
+    GIT_TAG 9e92e4f11bafcb1df92df9adf5991199c0f09f61 # Mar 28, 2026
     BUILD_IN_SOURCE 1
+    BUILD_ALWAYS 1
     UPDATE_COMMAND ""
     CONFIGURE_COMMAND ""
-    BUILD_COMMAND make SDSL_DIR=${SDSL_SRC_DIR}
+    # BUILD_COMMAND make SDSL_DIR=${SDSL_SRC_DIR}
+    BUILD_COMMAND make SDSL_DIR=${SDSL_SRC_DIR} INC_DIR=${INCLUDE_DIR} LIB_DIR=${LIB_DIR}
     INSTALL_COMMAND cp -r include/gbwt ${INCLUDE_DIR}
     COMMAND cp lib/libgbwt.a ${LIB_DIR}
 )
@@ -61,11 +69,16 @@ ExternalProject_Add(gbwt
 message(STATUS "gbwtgraph will be built from source")
 ExternalProject_Add(gbwtgraph
     GIT_REPOSITORY https://github.com/jltsiren/gbwtgraph.git
-    GIT_TAG 26760da46c471d9bb51b21faf6e1a016ab6a5bc6 # 197e1c3f454cebb919a9f5564021ce46273a162d
+    # GIT_TAG e27bc439cf110ac8cca89fcecacda993d2c9df70 # v1.5
+    # GIT_TAG 1fff5eb4190274018716868e7a42264a87257235 # v1.4
+    GIT_TAG 26760da46c471d9bb51b21faf6e1a016ab6a5bc6 # June 17, 2026
     BUILD_IN_SOURCE 1
+    BUILD_ALWAYS 1
     UPDATE_COMMAND ""
     CONFIGURE_COMMAND ""
-    BUILD_COMMAND make SDSL_DIR=${SDSL_SRC_DIR}
+    # BUILD_COMMAND make SDSL_DIR=${SDSL_SRC_DIR}
+    BUILD_COMMAND make SDSL_DIR=${SDSL_SRC_DIR} INC_DIR=${INCLUDE_DIR} LIB_DIR=${LIB_DIR}
+
     INSTALL_COMMAND cp -r include/gbwtgraph ${INCLUDE_DIR}
     COMMAND cp lib/libgbwtgraph.a ${LIB_DIR}
   )
@@ -74,7 +87,7 @@ ExternalProject_Add(gbwtgraph
 message(STATUS "libbdsg will be built from source")
 ExternalProject_Add(bdsg
     GIT_REPOSITORY https://github.com/vgteam/libbdsg.git
-    GIT_TAG 2193e4c994c9c65884d4e5f765457ab3f6de7f13
+    GIT_TAG 485b32ba4f217fc054ab613bc4b18088ab66cdfb # Oct 17, 2026
     CMAKE_ARGS -DRUN_DOXYGEN=OFF -DBUILD_PYTHON_BINDINGS=OFF -DCMAKE_INSTALL_PREFIX=${CMAKE_SOURCE_DIR} -DCMAKE_INSTALL_LIBDIR=${LIB_DIR}
 )
 
@@ -82,7 +95,7 @@ ExternalProject_Add(bdsg
 message(STATUS "xxhash will be built from source")
 ExternalProject_Add(xxhash
     GIT_REPOSITORY https://github.com/Cyan4973/xxHash.git
-    GIT_TAG e626a72bc2321cd320e953a0ccf1584cad60f363 # v0.8.3
+    GIT_TAG c87183a77d67f7d37e3d2d1b7eaac5e7c695e4f0 # v0.8.4
     BUILD_IN_SOURCE 1
     UPDATE_COMMAND ""
     CONFIGURE_COMMAND ""
@@ -113,7 +126,7 @@ SET(KSW2_INCLUDE_DIR ${SOURCE_DIR})
 message(STATUS "ropebwt3 will be built from source")
 ExternalProject_Add(rb3
     GIT_REPOSITORY https://github.com/lh3/ropebwt3.git
-    GIT_TAG dd8d28575cb889650ed45a3a8ffed3688a855293
+    GIT_TAG dd74c2181dfb63a71a36644e1a20107ebff7bae9 # v3.10 (r281)
     BUILD_IN_SOURCE 1
     UPDATE_COMMAND ""
     CONFIGURE_COMMAND ""
@@ -123,7 +136,7 @@ ExternalProject_Add(rb3
 ExternalProject_Get_Property(rb3 SOURCE_DIR)
 SET(RB3_SOURCE_DIR ${SOURCE_DIR})
 SET(RB3_INCLUDE_DIR ${RB3_SOURCE_DIR})
-set(rb3-src ${RB3_SOURCE_DIR}/fm-index.c ${RB3_SOURCE_DIR}/rld0.c ${RB3_SOURCE_DIR}/mrope.c ${RB3_SOURCE_DIR}/rope.c ${RB3_SOURCE_DIR}/io.c ${RB3_SOURCE_DIR}/rle.c ${RB3_SOURCE_DIR}/kthread.c ${RB3_SOURCE_DIR}/kalloc.c ${RB3_SOURCE_DIR}/misc.c ${RB3_SOURCE_DIR}/ssa.c ${RB3_SOURCE_DIR}/dawg.c ${RB3_SOURCE_DIR}/libsais16.c)
+set(rb3-src ${RB3_SOURCE_DIR}/fm-index.c ${RB3_SOURCE_DIR}/rld0.c ${RB3_SOURCE_DIR}/mrope.c ${RB3_SOURCE_DIR}/rope.c ${RB3_SOURCE_DIR}/io.c ${RB3_SOURCE_DIR}/rle.c ${RB3_SOURCE_DIR}/kthread.c ${RB3_SOURCE_DIR}/kalloc.c ${RB3_SOURCE_DIR}/misc.c ${RB3_SOURCE_DIR}/ssa.c ${RB3_SOURCE_DIR}/dawg.c ${RB3_SOURCE_DIR}/libsais.c ${RB3_SOURCE_DIR}/libsais64.c)
 set_source_files_properties(${rb3-src} PROPERTIES GENERATED TRUE)
 add_library(RB3 OBJECT ${rb3-src})
 add_dependencies(RB3 rb3)
@@ -132,7 +145,7 @@ add_dependencies(RB3 rb3)
 SET(PATCH_CMD "")
 ExternalProject_Add(abpoa
   GIT_REPOSITORY https://github.com/yangao07/abPOA.git
-  GIT_TAG 6f681ff5370eb9cf05c403eb90756b4e12bd1cad # 7acdac77208f9182a845292898244111c1af6beb # v1.5.6
+  GIT_TAG 4ea5d077d670d1da270460b61af258c930f43755 # v1.5.7
   BUILD_IN_SOURCE 1
   UPDATE_COMMAND ""
   CONFIGURE_COMMAND ""
@@ -171,6 +184,7 @@ add_dependencies(ZSTD zstd)
 
 add_dependencies(gbwt sdsl zstd)
 add_dependencies(gbwtgraph gbwt lhg)
+add_dependencies(bdsg sdsl lhg)
 add_dependencies(palss RB3 gbwtgraph bdsg abpoa ksw2 XXH) # KMC
 
 target_include_directories(palss
