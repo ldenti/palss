@@ -138,6 +138,10 @@ sketch_t *sk_load(const std::string &fn) {
   sketch_t *sk = (sketch_t *)malloc(sizeof(sketch_t));
 
   FILE *fp = fopen(fn.c_str(), "rb");
+  if (!fp) {
+    fprintf(stderr, "[M::%s] cannot open %s\n", __func__, fn.c_str());
+    exit(1);
+  }
 
   if (fread(&sk->k, sizeof(int), 1, fp) != 1) {
     fprintf(stderr, "[M::%s] failed to read sketch (k)\n", __func__);

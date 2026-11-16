@@ -25,6 +25,9 @@ void d23(const uint64_t kmer, int k, char *kk);
 void d2s(const uint64_t kmer, int k, char *kk);
 void d3s(const uint64_t kmer, int k, char *kk);
 
+// Deterministic and thread-safe replacement for non-ACGT characters: the base
+// depends only on the (hashed) context, so results are reproducible
+uint8_t fake_base(uint64_t context);
 uint64_t k2d(const char *kmer, uint8_t k);
 
 uint64_t rc(uint64_t kmer, const uint8_t k);

@@ -77,7 +77,7 @@ std::vector<uint32_t> count_kmers(const char *seq, int seql, int klen) {
 
   uint64_t kmer_d = 0;
   for (uint8_t i = 0; i < klen; ++i) {
-    kmer_d = (kmer_d << 2) | (seq[i] < 4 ? seq[i] : rand() % 4);
+    kmer_d = (kmer_d << 2) | (seq[i] < 4 ? seq[i] : fake_base((kmer_d << 8) | i));
   }
   ++kcounts[kmer_d];
   for (int p = klen; p < seql; ++p) {

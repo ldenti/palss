@@ -17,6 +17,29 @@
 #include "handlegraph/types.hpp"
 #include "sdsl/simple_sds.hpp"
 
+// Quote a string for the shell (file names may contain spaces or metachars)
+std::string shell_quote(const std::string &s) {
+  std::string q = "'";
+  for (char c : s) {
+    if (c == '\'')
+      q += "'\\''";
+    else
+      q += c;
+  }
+  return q + "'";
+}
+
+// Run a shell command and stop if it fails (otherwise we would go on with
+// empty/truncated intermediate files)
+void run_cmd(const std::string &cmd) {
+  int ret = std::system(cmd.c_str());
+  if (ret != 0) {
+    fprintf(stderr, "[E::%s] command failed (exit status %d): %s\n", __func__,
+            ret, cmd.c_str());
+    exit(1);
+  }
+}
+
 void rewrite_P_line(std::string &line,
                     std::map<std::string, std::string> &mapping) {
   size_t p = 0;
@@ -143,6 +166,8 @@ dp(bdsg::PackedGraph *pg, handlegraph::handle_t source,
 
   std::vector<std::set<handlegraph::handle_t>> DP(m + 1);
   size_t starting_position = pg->get_length(source);
+  if (starting_position > m) // DP[starting_position] would be out of bounds
+    return paths;
   DP[starting_position].insert(source);
   assert(sequence_view.substr(0, starting_position)
              .compare(pg->get_sequence(source)) == 0);
@@ -172,7 +197,12 @@ dp(bdsg::PackedGraph *pg, handlegraph::handle_t source,
   if (DP[m].find(sink) == DP[m].end())
     return paths;
 
-  assert(DP[starting_position].size() == 1);
+  if (DP[starting_position].size() != 1) {
+    // backtracking would end on a vertex different from source
+    fprintf(stderr, "[W::%s] ambiguous source vertex, skipping path\n",
+            __func__);
+    return paths;
+  }
 
   for (auto &kv : predecessors) {
     auto &v = kv.second;
@@ -289,6 +319,10 @@ int main_augment(int argc, char *argv[]) {
       return 1;
     }
   }
+  if (nthreads < 1) {
+    fprintf(stderr, "[E::%s] -@ must be positive\n", __func__);
+    return 1;
+  }
   if (argc - optind != 2) {
     fprintf(stderr, "%s", AUGMENT_USAGE_MESSAGE);
     return 1;
@@ -306,13 +340,12 @@ int main_augment(int argc, char *argv[]) {
 
   if (chunk) {
     // === CHUNK AND CONVERT =========================================
-    size_t n_chunks;
+    size_t n_chunks = 0;
 
     // Use existing chunks if not -f
     std::string done_fp = wd + "/DONE";
     std::ifstream f(done_fp);
-    if (f.good() && !force) {
-      f >> n_chunks;
+    if (f.good() && !force && (f >> n_chunks)) {
       for (size_t c = 0; c < n_chunks; ++c) {
         std::string augmented_pg_fn =
             wd + "/" + std::to_string(c) + ".augmented.pg";
@@ -386,14 +419,15 @@ int main_augment(int argc, char *argv[]) {
 
           sdsl::simple_sds::serialize_to(sub_gbz, sub_gbz_fn);
           std::ostringstream cmd;
-          cmd << "vg convert --packed-out " << sub_gbz_fn << " > " << sub_pg_fn;
+          cmd << "vg convert --packed-out " << shell_quote(sub_gbz_fn) << " > "
+              << shell_quote(sub_pg_fn);
 #pragma omp critical(printf_lock)
           {
             fprintf(stderr, "%s\n", cmd.str().c_str());
             fflush(stderr);
           }
           // XXX: do this better
-          (void)std::system(cmd.str().c_str());
+          run_cmd(cmd.str());
 
           sub_gbz.graph.for_each_handle(
               [&](const handlegraph::handle_t &handle) {
@@ -419,8 +453,18 @@ int main_augment(int argc, char *argv[]) {
         std::vector<std::ofstream> sub_gafs(n_chunks);
         for (size_t ch = 0; ch < sub_gafs.size(); ++ch) {
           sub_gafs[ch].open(wd + "/" + std::to_string(ch) + ".gaf");
+          if (!sub_gafs[ch]) {
+            fprintf(stderr, "[E::%s] cannot write chunk GAF %ld\n", __func__,
+                    ch);
+            return 1;
+          }
         }
         std::ifstream file(gaf_fn);
+        if (!file) {
+          fprintf(stderr, "[E::%s] cannot open %s\n", __func__,
+                  gaf_fn.c_str());
+          return 1;
+        }
         std::string line;
         while (std::getline(file, line)) {
           std::istringstream iss(line);
@@ -449,7 +493,13 @@ int main_augment(int argc, char *argv[]) {
                 if (segments[ch].find(vertex) != segments[ch].end())
                   break;
               }
-              sub_gafs[ch] << line << std::endl;
+              if (ch == segments.size()) {
+                // vertex not in any chunk: skip the alignment
+                fprintf(stderr, "[W::%s] vertex %s not found in any chunk\n",
+                        __func__, vertex.c_str());
+              } else {
+                sub_gafs[ch] << line << std::endl;
+              }
             }
             ++t;
           }
@@ -465,7 +515,7 @@ int main_augment(int argc, char *argv[]) {
       // --- augment chunks ------------------------------------------
       rt = realtime();
       {
-        file_pairs.reserve(n_chunks);
+        file_pairs.resize(n_chunks);
 #pragma omp parallel for num_threads(2) schedule(static, 1)
         for (size_t ch = 0; ch < n_chunks; ++ch) {
           double rt0 = realtime();
@@ -476,14 +526,15 @@ int main_augment(int argc, char *argv[]) {
 
           std::ostringstream cmd;
           cmd << "vg augment --include-paths --min-coverage 1 --gaf "
-              << original_pg_fn << " " << gaf_fn << " > " << augmented_pg_fn;
+              << shell_quote(original_pg_fn) << " " << shell_quote(gaf_fn) << " > "
+              << shell_quote(augmented_pg_fn);
 #pragma omp critical(printf_lock)
           {
             fprintf(stderr, "%s\n", cmd.str().c_str());
             fflush(stderr);
           }
           // XXX: do this better
-          (void)std::system(cmd.str().c_str());
+          run_cmd(cmd.str());
 
           file_pairs[ch] = {augmented_pg_fn, gaf_fn};
 
@@ -511,16 +562,18 @@ int main_augment(int argc, char *argv[]) {
     std::string augmented_pg_fn = wd + "/0.augmented.pg";
 
     std::ostringstream cmd1;
-    cmd1 << "vg convert --packed-out " << gbz_fn << " > " << pg_fn;
+    cmd1 << "vg convert --packed-out " << shell_quote(gbz_fn) << " > "
+         << shell_quote(pg_fn);
 
     // XXX: do this better
-    (void)std::system(cmd1.str().c_str());
+    run_cmd(cmd1.str());
 
     std::ostringstream cmd2;
-    cmd2 << "vg augment --include-paths --min-coverage 1 --gaf " << pg_fn << " "
-         << gaf_fn << " > " << augmented_pg_fn;
+    cmd2 << "vg augment --include-paths --min-coverage 1 --gaf "
+         << shell_quote(pg_fn) << " " << shell_quote(gaf_fn) << " > "
+         << shell_quote(augmented_pg_fn);
     // XXX: do this better
-    (void)std::system(cmd2.str().c_str());
+    run_cmd(cmd2.str());
 
     if (delete_temp)
       std::filesystem::remove(pg_fn);
@@ -632,7 +685,16 @@ int main_augment(int argc, char *argv[]) {
 
         std::vector<std::vector<handlegraph::handle_t>> reconstructed_paths =
             dp(pg, source, sink, seq, maxp);
-        assert(!reconstructed_paths.empty());
+        if (reconstructed_paths.empty()) {
+#pragma omp critical(printf_lock)
+          {
+            fprintf(stderr,
+                    "[W::%s] cannot reconstruct consensus path %s on the "
+                    "graph, skipping it\n",
+                    __func__, pname.c_str());
+          }
+          return;
+        }
 
         for (const std::vector<handlegraph::handle_t> &rpath :
              reconstructed_paths) {
@@ -679,6 +741,8 @@ int main_augment(int argc, char *argv[]) {
     for (const auto &pp : real_novel) {
       std::string cname = pp.first;
       std::vector<handlegraph::handle_t> path = pp.second;
+      if (path.empty())
+        continue;
       if (known_vertices.find(path[0]) == known_vertices.end())
         novel_vertices[path[0]].insert(cluster_support[cname].begin(),
                                        cluster_support[cname].end());
@@ -707,6 +771,9 @@ int main_augment(int argc, char *argv[]) {
         for (const handlegraph::handle_t &h : pg->scan_path(p)) {
           path.push_back(h);
         }
+
+        if (path.empty())
+          return;
 
         handlegraph::handle_t prev_handle;
         handlegraph::handle_t handle = path[0];
@@ -844,7 +911,8 @@ int main_augment(int argc, char *argv[]) {
                << ",";
           }
           std::string p = sp.str();
-          p.pop_back();
+          if (!p.empty())
+            p.pop_back(); // trailing comma
           outfile << p << "\t" << "*" << std::endl;
         }
       }
@@ -870,14 +938,14 @@ int main_augment(int argc, char *argv[]) {
     std::string ugfa = wd + "/" + std::to_string(ch) + ".final.unchopped.gfa";
 
     std::ostringstream cmd;
-    cmd << "vg mod --unchop " << gfa << " > " << ugfa;
+    cmd << "vg mod --unchop " << shell_quote(gfa) << " > " << shell_quote(ugfa);
 #pragma omp critical(printf_lock)
     {
       fprintf(stderr, "%s\n", cmd.str().c_str());
       fflush(stderr);
     }
     // XXX: do this better
-    (void)std::system(cmd.str().c_str());
+    run_cmd(cmd.str());
     // if (delete_temp) {
     std::filesystem::remove(wd + "/" + std::to_string(ch) + ".final.gfa");
     // }
@@ -905,6 +973,11 @@ int main_augment(int argc, char *argv[]) {
     std::map<std::string, std::string> mapping;
     {
       in.open(wd + "/" + std::to_string(ch) + ".final.unchopped.gfa");
+      if (!in) {
+        fprintf(stderr, "[E::%s] cannot open unchopped GFA of chunk %ld\n",
+                __func__, ch);
+        return 1;
+      }
 
       std::string line;
       while (std::getline(in, line)) {

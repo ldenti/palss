@@ -309,10 +309,15 @@ int main_sketch(int argc, char *argv[]) {
     case '1':
       only_ref = true;
       break;
-    case 'd':
-      density =
-          atof(optarg) == 1.0 ? (uint64_t)-1 : (uint64_t)-1 * atof(optarg);
+    case 'd': {
+      double d = atof(optarg);
+      if (!(d > 0.0 && d <= 1.0)) {
+        fprintf(stderr, "[E::%s] density must be in (0, 1]\n", __func__);
+        return 1;
+      }
+      density = d == 1.0 ? (uint64_t)-1 : (uint64_t)((double)(uint64_t)-1 * d);
       break;
+    }
     case '@':
       nThreads = std::stoi(optarg);
       break;
@@ -333,6 +338,16 @@ int main_sketch(int argc, char *argv[]) {
     return 1;
   }
   std::string gbz_fn = argv[optind++];
+
+  // kmers are packed in 2 bits per base; lsappend needs 2k < 64
+  if (klen < 1 || klen > 31) {
+    fprintf(stderr, "[E::%s] k must be in [1, 31]\n", __func__);
+    return 1;
+  }
+  if (nThreads < 1) {
+    fprintf(stderr, "[E::%s] number of threads must be positive\n", __func__);
+    return 1;
+  }
 
   rt = realtime();
   Graph graph(gbz_fn, ref_path);
@@ -362,6 +377,11 @@ int main_sketch(int argc, char *argv[]) {
   for (int i = 0; i < nThreads * 4; ++i) {
     std::string name = wd + "/" + std::to_string(i) + ".bin";
     bins[i] = std::ofstream(name, std::ios::binary);
+    if (!bins[i]) {
+      fprintf(stderr, "[E::%s] cannot open %s for writing\n", __func__,
+              name.c_str());
+      return 1;
+    }
   }
 
 #pragma omp parallel for num_threads(nThreads) schedule(static, 1)
@@ -472,6 +492,11 @@ int main_sketch(int argc, char *argv[]) {
   // Close bin files
   for (int i = 0; i < nThreads * 4; ++i) {
     bins[i].close();
+    if (bins[i].fail()) { // e.g., disk full while writing
+      fprintf(stderr, "[E::%s] failed writing %s/%d.bin\n", __func__,
+              wd.c_str(), i);
+      return 1;
+    }
   }
 
   fprintf(stderr, "[M::%s] Extracted anchors in %.3f sec\n", __func__,

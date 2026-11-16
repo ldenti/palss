@@ -105,7 +105,7 @@ std::map<uint64_t, int> count_kmers(uint8_t *read, int readl, int klen) {
   uint64_t kmer_d = 0;
   for (uint8_t i = 0; i < klen; ++i) {
     c = read[i] - 1;
-    kmer_d = (kmer_d << 2) | (c < 4 ? c : rand() % 4);
+    kmer_d = (kmer_d << 2) | (c < 4 ? c : fake_base((kmer_d << 8) | i));
   }
 
   uint64_t rckmer_d = rc(kmer_d, klen);
@@ -133,8 +133,8 @@ void set_paths(const Graph &graph, anchor_t &anchor, int klen, size_t NP) {
   uint32_t v1 = anchor.v1;
   uint32_t v2 = anchor.v2;
 
-  char akmer_can[klen];
-  char akmer[klen];
+  char akmer_can[klen + 1];
+  char akmer[klen + 1];
   d2s(anchor.kmer, klen, akmer_can);
   d2s(rc(anchor.kmer, klen), klen, akmer);
   if (anchor.inverted) {
@@ -380,7 +380,7 @@ void anchor(const Graph &graph, sketch_t *sketch, std::vector<sfs_t> &sfs,
             uint8_t *read, int readl, std::map<uint64_t, int> kcounts, int klen,
             size_t NA, size_t NP, bool reference_only, bool overlapping) {
   int beg, end;
-  uint8_t kmer[klen];
+  uint8_t kmer[klen + 1];
   uint64_t kmer_d;       // kmer
   uint64_t rckmer_d = 0; // reverse and complemented kmer
   uint64_t ckmer_d = 0;  // canonical kmer
