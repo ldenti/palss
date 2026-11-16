@@ -1,6 +1,8 @@
 #!/bin/sh
 
-set -xe
+set -e
+
+# XXX: I am using v3.2.0. With that version, diploid are still indicated using . and not # (as in later versions)
 
 FA=$1 # reference
 GBZ=$2 # known pangenome

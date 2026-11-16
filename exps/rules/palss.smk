@@ -9,9 +9,9 @@ rule palss_sketch:
     input:
         gbz=pjoin(WD, "n{n}", "pangenome-{graph}.gbz"),
     output:
-        skt=pjoin(WD, "palss", "pangenome-{graph}.n{n}.d{d}.skt"),
+        skt=pjoin(WD, "n{n}", "pangenome-{graph}.d{d}.skt"),
     log:
-        time=pjoin(WD, "times", "palss", "sketch-{graph}.n{n}.d{d}.time"),
+        time=pjoin(WD, "logs", "palss", "sketch-{graph}.n{n}.d{d}.time"),
     threads: workflow.cores
     shell:
         """
@@ -23,10 +23,10 @@ rule palss_fmd:
     input:
         gbz=pjoin(WD, "n{n}", "pangenome-{graph}.gbz"),
     output:
-        fmd=pjoin(WD, "palss", "pangenome-{graph}.n{n}.fmd"),
+        fmd=pjoin(WD, "n{n}", "pangenome-{graph}.fmd"),
     threads: workflow.cores
     log:
-        time=pjoin(WD, "times", "palss", "fmd-{graph}.n{n}.time"),
+        time=pjoin(WD, "logs", "palss", "fmd-{graph}.n{n}.time"),
     shell:
         """
         /usr/bin/time -vo {log.time} sh -c 'LD_LIBRARY_PATH="$PWD/../lib" ../build/gbwtgraph-prefix/src/gbwtgraph/bin/gbz_extract {input.gbz} | ../build/rb3-prefix/src/rb3/ropebwt3 build -t {threads} -Ld - > {output.fmd}'
@@ -40,10 +40,10 @@ rule palss_search:
         fmd=rules.palss_fmd.output.fmd,
         reads=pjoin(WD, sample + "-cov{cov}.ec.fa"),
     output:
-        sfs=pjoin(WD, "palss", "n{n}", "cov{cov}", "specificstrings-{graph}.d{d}.txt"),
+        sfs=pjoin(WD, "n{n}", "cov{cov}", "palss", "specificstrings-{graph}.d{d}.txt"),
     threads: workflow.cores
     log:
-        time=pjoin(WD, "times", "palss", "search-{graph}.n{n}.cov{cov}.d{d}.time"),
+        time=pjoin(WD, "logs", "palss", "search-{graph}.n{n}.cov{cov}.d{d}.time"),
     shell:
         """
         /usr/bin/time -vo {log.time} ../palss sfs -@{threads} {input.gbz} {input.skt} {input.fmd} {input.reads} > {output.sfs}
@@ -68,9 +68,9 @@ rule palss_align:
         gbz=pjoin(WD, "n{n}", "pangenome-{graph}.gbz"),
         sfs=rules.palss_search.output.sfs,
     output:
-        gaf=pjoin(WD, "palss", "n{n}", "cov{cov}", "consensus-{graph}.d{d}.gaf"),
+        gaf=pjoin(WD, "n{n}", "cov{cov}", "palss", "consensus-{graph}.d{d}.gaf"),
     log:
-        time=pjoin(WD, "times", "palss", "align-{graph}.n{n}.cov{cov}.d{d}.time"),
+        time=pjoin(WD, "logs", "palss", "align-{graph}.n{n}.cov{cov}.d{d}.time"),
     threads: workflow.cores
     shell:
         """
@@ -83,15 +83,15 @@ rule palss_augment:
         pg=pjoin(WD, "n{n}", "pangenome-{graph}.pg"),
         gaf=rules.palss_align.output.gaf,
     output:
-        gfa=pjoin(WD, "palss", "n{n}", "cov{cov}", "augmented-{graph}.d{d}.w{w}.gfa"),
-        gaf=pjoin(
-            WD, "palss", "n{n}", "cov{cov}", "anchoredconsensus-{graph}.d{d}.w{w}.gaf"
-        ),
+        gfa=pjoin(WD, "n{n}", "cov{cov}", "palss", "augmented-{graph}.d{d}.w{w}.gfa"),
+        # gaf=pjoin(
+        #     WD, "palss", "n{n}", "cov{cov}", "anchoredconsensus-{graph}.d{d}.w{w}.gaf"
+        # ),
     params:
-        wd=pjoin(WD, "palss", "n{n}", "cov{cov}", "augment-wd.{graph}.d{d}.w{w}"),
+        wd=pjoin(WD, "n{n}", "cov{cov}", "palss", "augment-wd.{graph}.d{d}.w{w}"),
     log:
-        log=pjoin(WD, "palss", "n{n}", "cov{cov}", "augment-wd.{graph}.d{d}.w{w}.log"),
-        time=pjoin(WD, "times", "palss", "augment-{graph}.n{n}.cov{cov}.d{d}.w{w}.time"),
+        log=pjoin(WD, "n{n}", "cov{cov}", "palss", "augment-wd.{graph}.d{d}.w{w}.log"),
+        time=pjoin(WD, "logs", "palss", "augment-{graph}.n{n}.cov{cov}.d{d}.w{w}.time"),
     threads: workflow.cores
     shell:
         """
@@ -104,7 +104,7 @@ rule gaf2fa:
         gaf=rules.palss_align.output.gaf,
     output:
         fa=pjoin(
-            WD, "palss", "n{n}", "cov{cov}", "anchoredconsensus-{graph}.d{d}.w{w}.fa"
+            WD, "n{n}", "cov{cov}", "palss", "anchoredconsensus-{graph}.d{d}.w{w}.fa"
         ),
     shell:
         """

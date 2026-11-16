@@ -6,15 +6,15 @@ rule dump_samples:
     output:
         full=pjoin(WD, "n{n}", "samples-full.list"),
         oneout=pjoin(WD, "n{n}", "samples-oneout.list"),
-        new=pjoin(WD, "n{n}", "new.list"),
+        # new=pjoin(WD, "n{n}", "new.list"),
     params:
         ss=lambda wildcards: kept_samples[wildcards.n],
     shell:
         """
-        echo {sample} > {output.new}
         echo {params.ss} | tr " " "\\n" > {output.oneout}
-        cat {output.oneout} {output.new} > {output.full}
+        cat {output.oneout} <(echo {sample}) > {output.full}
         """
+        # echo {sample} > {output.new}
 
 
 rule extract_haplotype:
@@ -46,17 +46,16 @@ rule extract_subgraph:
         txt=pjoin(WD, "n{n}", "samples-{t}.list"),
     output:
         gfa=pjoin(WD, "n{n}", "pangenome-{t}.gfa"),
-    params:
-        unchop=lambda wildcards: (
-            ""
-            if wildcards.n == "0" and wildcards.t == "oneout"
-            else "| vg mod --unchop -"
-        ),
+    # params:
+    #     unchop=lambda wildcards: (
+    #         ""
+    #         if wildcards.n == "0" and wildcards.t == "oneout"
+    #         else "| vg mod --unchop -"
+    #     ),
     threads: workflow.cores
     shell:
         """
-        # JUST TO FORCE RERUN
-        ./utils/extract_subgraph {input.gbz} {input.txt} {params.unchop} > {output.gfa}
+        ./utils/extract_subgraph {input.gbz} {input.txt} | vg mod --unchop - > {output.gfa}
         """
 
 
@@ -73,12 +72,12 @@ rule gfa2gbz:
 
 rule gfa2pg:
     input:
-        gfa=pjoin(WD, "n{n}", "pangenome-{t}.gfa"),
+        gbz=pjoin(WD, "n{n}", "pangenome-{t}.gbz"),
     output:
         pg=pjoin(WD, "n{n}", "pangenome-{t}.pg"),
     shell:
         """
-        vg convert --packed-out {input.gfa} > {output.pg}
+        vg convert --packed-out {input.gbz} > {output.pg}
         """
 
 
@@ -96,7 +95,7 @@ rule pbsim3:
         "../envs/pbsim3.yaml"
     shell:
         """
-        pbsim --id-prefix "S{wildcards.h}_" --prefix {params.oprefix} --strategy wgs --method sample --sample {input.fq} --depth {params.cov} --genome {input.fa} 2> {params.oprefix}.log
+        pbsim --seed {seed} --id-prefix "S{wildcards.h}_" --prefix {params.oprefix} --strategy wgs --method sample --sample {input.fq} --depth {params.cov} --genome {input.fa} 2> {params.oprefix}.log
         """
 
 
@@ -138,57 +137,57 @@ rule hifiasm_ec:
     conda:
         "../envs/hifiasm.yaml"
     log:
-        time=pjoin(WD, "times", "palss", "hifiasm-ec.cov{cov}.time"),
-        log=pjoin(WD, "logs", "palss", "hifiasm-ec.cov{cov}.log"),
+        time=pjoin(WD, "logs", "hifiasm-ec.cov{cov}.time"),
+        log=pjoin(WD, "logs", "hifiasm-ec.cov{cov}.log"),
     shell:
         """
         /usr/bin/time -vo {log.time} hifiasm -t{threads} --write-ec --bin-only {input.fq} -o {params.prefix} 2> {log.log}
         """
 
 
-rule align_hap:
-    input:
-        fa=FA,
-        faq=pjoin(WD, sample + "-hap{h}.fa"),
-    output:
-        bam=pjoin(WD, sample + "-hap{h}.bam"),
-    conda:
-        "../envs/minimap2.yaml"
-    threads: workflow.cores
-    shell:
-        """
-        minimap2 -t{threads} --MD -ax asm5 --eqx {input.fa} {input.faq} | samtools view -bS | samtools sort > {output.bam}
-        samtools index {output.bam}
-        """
+# rule align_hap:
+#     input:
+#         fa=FA,
+#         faq=pjoin(WD, sample + "-hap{h}.fa"),
+#     output:
+#         bam=pjoin(WD, sample + "-hap{h}.bam"),
+#     conda:
+#         "../envs/minimap2.yaml"
+#     threads: workflow.cores
+#     shell:
+#         """
+#         minimap2 -t{threads} --MD -ax asm5 --eqx {input.fa} {input.faq} | samtools view -bS | samtools sort > {output.bam}
+#         samtools index {output.bam}
+#         """
 
 
-rule align_reads:
-    input:
-        fa=FA,
-        fq=rules.combine.output.fq,
-    output:
-        bam=pjoin(WD, sample + "-cov{cov}.bam"),
-    conda:
-        "../envs/minimap2.yaml"
-    threads: workflow.cores
-    shell:
-        """
-        minimap2 -t{threads} --MD -ax map-hifi --eqx {input.fa} {input.fq} | samtools view -bS | samtools sort > {output.bam}
-        samtools index {output.bam}
-        """
+# rule align_reads:
+#     input:
+#         fa=FA,
+#         fq=rules.combine.output.fq,
+#     output:
+#         bam=pjoin(WD, sample + "-cov{cov}.bam"),
+#     conda:
+#         "../envs/minimap2.yaml"
+#     threads: workflow.cores
+#     shell:
+#         """
+#         minimap2 -t{threads} --MD -ax map-hifi --eqx {input.fa} {input.fq} | samtools view -bS | samtools sort > {output.bam}
+#         samtools index {output.bam}
+#         """
 
 
-rule align_corrected_reads:
-    input:
-        fa=FA,
-        fq=rules.hifiasm_ec.output.fa,
-    output:
-        bam=pjoin(WD, sample + "-cov{cov}.ec.bam"),
-    conda:
-        "../envs/minimap2.yaml"
-    threads: workflow.cores
-    shell:
-        """
-        minimap2 -t{threads} --MD -ax map-hifi --eqx {input.fa} {input.fq} | samtools view -bS | samtools sort > {output.bam}
-        samtools index {output.bam}
-        """
+# rule align_corrected_reads:
+#     input:
+#         fa=FA,
+#         fq=rules.hifiasm_ec.output.fa,
+#     output:
+#         bam=pjoin(WD, sample + "-cov{cov}.ec.bam"),
+#     conda:
+#         "../envs/minimap2.yaml"
+#     threads: workflow.cores
+#     shell:
+#         """
+#         minimap2 -t{threads} --MD -ax map-hifi --eqx {input.fa} {input.fq} | samtools view -bS | samtools sort > {output.bam}
+#         samtools index {output.bam}
+#         """

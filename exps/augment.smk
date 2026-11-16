@@ -17,9 +17,12 @@ BED = config["bed"]
 
 coverages = config["coverage"]  # coverage per haplotype
 
+TMP_DIR = config["tmp"] # for minigraph-cactus
+
 # tools
 cactus_activate = config["tools"]["cactus"]
-HIFIASM_BIN = config["tools"]["hifiasm-custom"]
+# HIFIASM_BIN = config["tools"]["hifiasm-custom"]
+GRAPHALIGNER_BIN = config["tools"]["graphaligner"]
 
 Ns = config["ns"]
 

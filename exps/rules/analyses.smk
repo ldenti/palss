@@ -1,41 +1,41 @@
-# align PALSS consensuses to original haplotypes
-#######################################################################
-rule index_haplotypes:
-    input:
-        fa=pjoin(WD, sample + "-haps.fa"),
-    output:
-        pjoin(WD, sample + "-haps.fa.sa"),
-    conda:
-        "../envs/bwa.yaml"
-    shell:
-        """
-        bwa index {input.fa}
-        """
+# # align PALSS consensuses to original haplotypes
+# #######################################################################
+# rule index_haplotypes:
+#     input:
+#         fa=pjoin(WD, sample + "-haps.fa"),
+#     output:
+#         pjoin(WD, sample + "-haps.fa.sa"),
+#     conda:
+#         "../envs/bwa.yaml"
+#     shell:
+#         """
+#         bwa index {input.fa}
+#         """
 
 
-rule align_consensuses_to_haplotypes:
-    input:
-        hfa=pjoin(WD, sample + "-haps.fa"),
-        hsa=pjoin(WD, sample + "-haps.fa.sa"),
-        qfa=pjoin(
-            WD, "palss", "n{n}", "cov{cov}", "anchoredconsensus-{graph}.d{d}.w{w}.fa"
-        ),
-    output:
-        bam=pjoin(
-            WD,
-            "palss",
-            "n{n}",
-            "cov{cov}",
-            "anchoredconsensus-{graph}.d{d}.w{w}.to-contigs.bam",
-        ),
-    conda:
-        "../envs/bwa.yaml"
-    threads: workflow.cores
-    shell:
-        """
-        bwa mem -t{threads} {input.hfa} {input.qfa} | samtools view -bS | samtools sort > {output.bam}
-        samtools index {output.bam}
-        """
+# rule align_consensuses_to_haplotypes:
+#     input:
+#         hfa=pjoin(WD, sample + "-haps.fa"),
+#         hsa=pjoin(WD, sample + "-haps.fa.sa"),
+#         qfa=pjoin(
+#             WD, "palss", "n{n}", "cov{cov}", "anchoredconsensus-{graph}.d{d}.w{w}.fa"
+#         ),
+#     output:
+#         bam=pjoin(
+#             WD,
+#             "palss",
+#             "n{n}",
+#             "cov{cov}",
+#             "anchoredconsensus-{graph}.d{d}.w{w}.to-contigs.bam",
+#         ),
+#     conda:
+#         "../envs/bwa.yaml"
+#     threads: workflow.cores
+#     shell:
+#         """
+#         bwa mem -t{threads} {input.hfa} {input.qfa} | samtools view -bS | samtools sort > {output.bam}
+#         samtools index {output.bam}
+#         """
 
 
 # Split true contigs and align to all graphs and reference
@@ -64,13 +64,13 @@ rule hapsegs_to_original:
     threads: workflow.cores / 2
     shell:
         """
-        GraphAligner --graph {input.gfa} --reads {input.fa} --alignments-out {output.gaf} --preset vg --threads {threads}
+        {GRAPHALIGNER_BIN} --graph {input.gfa} --reads {input.fa} --alignments-out {output.gaf} --preset vg --threads {threads}
         """
 
 
 rule hapsegs_to_palss:
     input:
-        gfa=pjoin(WD, "palss", "n{n}", "cov{cov}", "augmented-{graph}.d{d}.w{w}.gfa"),
+        gfa=pjoin(WD, "n{n}", "cov{cov}", "palss", "augmented-{graph}.d{d}.w{w}.gfa"),
         fa=rules.split_haplotypes.output.fa,
     output:
         gaf=pjoin(
@@ -84,13 +84,13 @@ rule hapsegs_to_palss:
     threads: workflow.cores / 2
     shell:
         """
-        GraphAligner --graph {input.gfa} --reads {input.fa} --alignments-out {output.gaf} --preset vg --threads {threads}
+        {GRAPHALIGNER_BIN} --graph {input.gfa} --reads {input.fa} --alignments-out {output.gaf} --preset vg --threads {threads}
         """
 
 
 rule hapsegs_to_mgc:
     input:
-        gfa=pjoin(WD, "mgcactus", "n{n}", "cov{cov}", "pangenome-mgcactus.gfa"),
+        gfa=pjoin(WD, "n{n}", "cov{cov}", "mgcactus", "pangenome-mgcactus.gfa"),
         fa=rules.split_haplotypes.output.fa,
     output:
         gaf=pjoin(WD, "n{n}", "truecontigs-aln", "mgcactus.cov{cov}.{size}.gaf"),
@@ -99,28 +99,42 @@ rule hapsegs_to_mgc:
     threads: workflow.cores / 2
     shell:
         """
-        GraphAligner --graph {input.gfa} --reads {input.fa} --alignments-out {output.gaf} --preset vg --threads {threads}
+        {GRAPHALIGNER_BIN} --graph {input.gfa} --reads {input.fa} --alignments-out {output.gaf} --preset vg --threads {threads}
         """
 
-
-rule hapsegs_to_mgcunchop:
+rule hapsegs_to_mgc_haploid:
     input:
-        gfa=pjoin(WD, "mgcactus", "n{n}", "cov{cov}", "pangenome-mgcactus.unchop.gfa"),
+        gfa=pjoin(WD, "n{n}", "cov{cov}", "mgcactus", "pangenome-mgcactus-haploid.gfa"),
         fa=rules.split_haplotypes.output.fa,
     output:
-        gaf=pjoin(WD, "n{n}", "truecontigs-aln", "mgcactus-unchop.cov{cov}.{size}.gaf"),
+        gaf=pjoin(WD, "n{n}", "truecontigs-aln", "mgcactus-haploid.cov{cov}.{size}.gaf"),
     conda:
         "../envs/graphaligner.yaml"
     threads: workflow.cores / 2
     shell:
         """
-        GraphAligner --graph {input.gfa} --reads {input.fa} --alignments-out {output.gaf} --preset vg --threads {threads}
+        {GRAPHALIGNER_BIN} --graph {input.gfa} --reads {input.fa} --alignments-out {output.gaf} --preset vg --threads {threads}
         """
+
+
+# rule hapsegs_to_mgcunchop:
+#     input:
+#         gfa=pjoin(WD, "n{n}", "cov{cov}", "mgcactus", "pangenome-mgcactus.unchop.gfa"),
+#         fa=rules.split_haplotypes.output.fa,
+#     output:
+#         gaf=pjoin(WD, "n{n}", "truecontigs-aln", "mgcactus-unchop.cov{cov}.{size}.gaf"),
+#     conda:
+#         "../envs/graphaligner.yaml"
+#     threads: workflow.cores / 2
+#     shell:
+#         """
+#         {GRAPHALIGNER_BIN} --graph {input.gfa} --reads {input.fa} --alignments-out {output.gaf} --preset vg --threads {threads}
+#         """
 
 
 rule hapsegs_to_mgcreal:
     input:
-        gfa=pjoin(WD, "mgcactus", "n{n}", "pangenome-mgcactus-real.gfa"),
+        gfa=pjoin(WD, "n{n}", "mgcactus", "pangenome-mgcactus-real.gfa"),
         fa=rules.split_haplotypes.output.fa,
     output:
         gaf=pjoin(WD, "n{n}", "truecontigs-aln", "mgcactus-real.{size}.gaf"),
@@ -129,27 +143,27 @@ rule hapsegs_to_mgcreal:
     threads: workflow.cores / 2
     shell:
         """
-        GraphAligner --graph {input.gfa} --reads {input.fa} --alignments-out {output.gaf} --preset vg --threads {threads}
+        {GRAPHALIGNER_BIN} --graph {input.gfa} --reads {input.fa} --alignments-out {output.gaf} --preset vg --threads {threads}
         """
 
 
-rule hapsegs_to_mgcrealunchop:
-    input:
-        gfa=pjoin(
-            WD, "mgcactus", "n{n}", "pangenome-mgcactus-real.unchop.gfa"
-        ),
-        fa=rules.split_haplotypes.output.fa,
-    output:
-        gaf=pjoin(
-            WD, "n{n}", "truecontigs-aln", "mgcactus-real-unchop.{size}.gaf"
-        ),
-    conda:
-        "../envs/graphaligner.yaml"
-    threads: workflow.cores / 2
-    shell:
-        """
-        GraphAligner --graph {input.gfa} --reads {input.fa} --alignments-out {output.gaf} --preset vg --threads {threads}
-        """
+# rule hapsegs_to_mgcrealunchop:
+#     input:
+#         gfa=pjoin(
+#             WD, "n{n}", "mgcactus-real", "pangenome-mgcactus.unchop.gfa"
+#         ),
+#         fa=rules.split_haplotypes.output.fa,
+#     output:
+#         gaf=pjoin(
+#             WD, "n{n}", "truecontigs-aln", "mgcactus-real-unchop.{size}.gaf"
+#         ),
+#     conda:
+#         "../envs/graphaligner.yaml"
+#     threads: workflow.cores / 2
+#     shell:
+#         """
+#         {GRAPHALIGNER_BIN} --graph {input.gfa} --reads {input.fa} --alignments-out {output.gaf} --preset vg --threads {threads}
+#         """
 
 
 rule hapsegs_to_ref:
