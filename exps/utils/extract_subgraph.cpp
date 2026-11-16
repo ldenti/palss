@@ -1,52 +1,63 @@
 #include <fstream>
 #include <iostream>
+#include <map>
 #include <set>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "gbwtgraph/gbz.h"
 
-// XXX: improve
-std::string reverseAndComplement(const std::string &input) {
-  std::string reversed(input.rbegin(), input.rend());
-  std::string complement;
-  for (char nucleotide : reversed) {
-    switch (nucleotide) {
-    case 'A':
-      complement += 'T';
-      break;
-    case 'T':
-      complement += 'A';
-      break;
-    case 'C':
-      complement += 'G';
-      break;
-    case 'G':
-      complement += 'C';
-      break;
-    default:
-      complement += nucleotide;
-      break;
-    }
-  }
-  return complement;
-}
-
 int main(int argc, char *argv[]) {
+  if (argc < 3) {
+    std::cerr << "Usage: " << argv[0] << " <gbz_file> <samples_file>"
+              << std::endl;
+    return 1;
+  }
+
   std::string gbz_fn = argv[1];
   std::string samples_fn = argv[2];
 
   std::vector<std::string> samples;
   std::ifstream file(samples_fn);
+  if (!file) {
+    std::cerr << "Cannot open " << samples_fn << std::endl;
+    return 1;
+  }
   std::string line;
-  while (std::getline(file, line))
-    samples.push_back(line);
+  while (std::getline(file, line)) {
+    if (!line.empty() && line.back() == '\r')
+      line.pop_back();
+    if (!line.empty())
+      samples.push_back(line);
+  }
   file.close();
 
   gbwtgraph::GBZ gbz;
   sdsl::simple_sds::load_from(gbz, gbz_fn);
 
   const gbwt::Metadata &metadata = gbz.index.metadata;
+  if (!metadata.hasPathNames() || !metadata.hasSampleNames()) {
+    std::cerr << "The GBZ has no path/sample names" << std::endl;
+    return 1;
+  }
+
+  // Drop unknown samples (metadata.sample returns an out-of-range id) and
+  // duplicates, otherwise paths would be missed or printed twice
+  {
+    std::vector<std::string> valid;
+    std::set<std::string> seen;
+    for (const std::string &sample : samples) {
+      if (metadata.sample(sample) >= metadata.samples()) {
+        std::cerr << "Warning: sample " << sample << " not found in GBZ"
+                  << std::endl;
+        continue;
+      }
+      if (seen.insert(sample).second)
+        valid.push_back(sample);
+    }
+    samples = valid;
+  }
 
   std::map<gbwt::size_type, size_t> path_lengths;
 
@@ -62,16 +73,14 @@ int main(int argc, char *argv[]) {
 
       size_t l = 0;
       gbwt::edge_type curr = gbz.index.start(seq_id);
-      l += gbz.graph.get_length(
-          gbwtgraph::GBWTGraph::node_to_handle(curr.first));
-      nodes.insert(curr.first);
-      gbwt::node_type last = curr.first;
-      curr = gbz.index.LF(curr);
+      // Empty paths start at the endmarker: no node must be accessed
+      gbwt::node_type last = gbwt::ENDMARKER;
       while (curr.first != gbwt::ENDMARKER) {
         nodes.insert(curr.first);
         l += gbz.graph.get_length(
             gbwtgraph::GBWTGraph::node_to_handle(curr.first));
-        edges.insert(std::make_pair(last, curr.first));
+        if (last != gbwt::ENDMARKER)
+          edges.insert(std::make_pair(last, curr.first));
         last = curr.first;
         curr = gbz.index.LF(curr);
       }
@@ -81,40 +90,33 @@ int main(int argc, char *argv[]) {
 
   std::cerr << "Extracting " << path_lengths.size() << " paths" << std::endl;
 
-  // XXX: this could be done way better (no need to store strings)
+  std::cout << "H\tVN:Z:1.1" << std::endl;
 
-  // Print S lines
-  std::string last_gfa_name = "";
-  std::string seq = "";
-  bool last_is_reverse = false;
+  // XXX: this could be done way better (no need to store strings): pieces of a
+  // segment have consecutive node ids, so segments could be streamed in order
+
+  // Print S lines (one per original segment, pieces joined in forward
+  // orientation)
+  std::map<std::string, std::map<size_t, std::string>> segments;
   for (const auto &node : nodes) {
     gbwtgraph::handle_t handle = gbz.graph.node_to_handle(node);
-    std::string gfa_name = gbz.graph.get_segment_name(handle);
-    std::string_view vertex_view = gbz.graph.get_sequence_view(handle);
-
-    if (last_gfa_name.empty()) {
-      last_gfa_name = gfa_name;
-      last_is_reverse = node & 1;
-    }
-    if (gfa_name.compare(last_gfa_name) == 0) {
-      seq += std::string(vertex_view.data(), vertex_view.size());
-    } else {
-      if (!seq.empty())
-        std::cout << "S"
-                  << "\t" << last_gfa_name << "\t"
-                  << (last_is_reverse ? reverseAndComplement(seq) : seq)
-                  << std::endl;
-      seq = std::string(vertex_view.data(), vertex_view.size());
-      last_gfa_name = gfa_name;
-    }
+    if (gbz.graph.get_is_reverse(handle))
+      handle = gbz.graph.flip(handle);
+    auto name_offset = gbz.graph.get_segment_name_and_offset(handle);
+    std::string_view v = gbz.graph.get_sequence_view(handle);
+    segments[name_offset.first][name_offset.second] =
+        std::string(v.data(), v.size());
   }
-  if (!seq.empty())
-    std::cout << "S"
-              << "\t" << last_gfa_name << "\t"
-              << (last_is_reverse ? reverseAndComplement(seq) : seq)
-              << std::endl;
+  for (const auto &segment : segments) {
+    std::cout << "S\t" << segment.first << "\t";
+    for (const auto &piece : segment.second)
+      std::cout << piece.second;
+    std::cout << std::endl;
+  }
 
   // Print L lines
+  // XXX: links are deduplicated via strings; edges are already unique, so this
+  // set could be dropped or keyed on (name, orientation) tuples
   std::set<std::string> links;
   for (const auto &edge : edges) {
     gbwt::node_type from = edge.first;
@@ -124,7 +126,9 @@ int main(int argc, char *argv[]) {
     std::string to_gfa_name =
         gbz.graph.get_segment_name(gbz.graph.node_to_handle(to));
 
-    if (from_gfa_name.compare(to_gfa_name) == 0)
+    // Skip edges between consecutive pieces of the same segment
+    if (from_gfa_name == to_gfa_name &&
+        gbz.graph.get_segment_offset(gbz.graph.node_to_handle(to)) != 0)
       continue;
 
     std::string line = "L\t" + from_gfa_name + "\t" +
@@ -139,6 +143,7 @@ int main(int argc, char *argv[]) {
   }
 
   // Print W lines
+  // XXX: each path is walked twice (here and above); the walk could be stored
   for (const std::string &sample : samples) {
     gbwt::size_type sample_id = metadata.sample(sample);
     std::vector<gbwt::size_type> paths = metadata.pathsForSample(sample_id);
@@ -157,9 +162,11 @@ int main(int argc, char *argv[]) {
       gbwt::size_type seq_id = gbwt::Path::encode(path_id, false);
       gbwt::edge_type curr = gbz.index.start(seq_id);
       while (curr.first != gbwt::ENDMARKER) {
-        std::cout << (gbwt::Node::is_reverse(curr.first) ? '<' : '>')
-                  << gbz.graph.get_segment_name(
-                         gbz.graph.node_to_handle(curr.first));
+        gbwtgraph::handle_t h = gbz.graph.node_to_handle(curr.first);
+        // Print each segment once, at its first piece in path orientation
+        if (gbz.graph.get_segment_offset(h) == 0)
+          std::cout << (gbwt::Node::is_reverse(curr.first) ? '<' : '>')
+                    << gbz.graph.get_segment_name(h);
         curr = gbz.index.LF(curr);
       }
       std::cout << std::endl;
