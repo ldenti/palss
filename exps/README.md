@@ -65,6 +65,9 @@ egrep '^chr(1|20)[[:space:]]' complex.bed > chr1-20.bed
 # edit config/exp2.yaml
 
 snakemake -c32 -p --use-conda -s augment.smk --configfile config/exp2.yaml --keep-going [-n]
+
+# to merge results of several runs (e.g., different seeds):
+bash ./utils/merge_runs.sh ${SMK_WD1} ${SMK_WD2} ${SMK_WD3} ...
 ```
 
 ```
