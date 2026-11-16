@@ -18,7 +18,7 @@ PALSS starts from a pangenome graph in [GBZ format](https://github.com/jltsiren/
 
 We explain how to run PALSS using the example data available in the `example` subdirectory.
 
-**Note:** we suggest to run PALSS on error-corrected reads and on small- to medium-sized pangenome graphs.
+**Note:** we suggest to run PALSS on error-corrected reads.
 ```
 # get paths from graph and build FMD-index
 LD_LIBRARY_PATH="$PWD/lib" ./build/gbwtgraph-prefix/src/gbwtgraph/bin/gbz_extract ./example/graph.gbz | ./build/rb3-prefix/src/rb3/ropebwt3 build -Ld - > ./example/paths.fa.fmd
@@ -35,6 +35,7 @@ LD_LIBRARY_PATH="$PWD/lib" ./build/gbwtgraph-prefix/src/gbwtgraph/bin/gbz_extrac
 # augment the graph and keeps novel vertices/edges supported by at least 2 reads
 # (this requires vg to be in your $PATH)
 ./palss augment -s2 ./example/graph.gbz ./example/consensus.gaf > ./example/graph.augmented.gfa
+# Note: If you’re augmenting large graphs and suspect you may not have enough RAM, please add -c
 ```
 
 ### Experiments
