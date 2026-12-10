@@ -1,7 +1,6 @@
 from os.path import join as pjoin
 import random
 
-
 seed = config["seed"]
 random.seed(seed)
 
@@ -17,7 +16,7 @@ BED = config["bed"]
 
 coverages = config["coverage"]  # coverage per haplotype
 
-TMP_DIR = config["tmp"] # for minigraph-cactus
+TMP_DIR = config["tmp"]  # for minigraph-cactus
 
 # tools
 cactus_activate = config["tools"]["cactus"]
@@ -70,6 +69,7 @@ include: "./rules/analyses.smk"
 #
 include: "./rules/support.smk"
 include: "./rules/nm.smk"
+include: "./rules/bases_per_contigs.smk"
 #
 include: "./rules/downstream.smk"
 
@@ -78,6 +78,7 @@ rule run:
     input:
         pjoin(WD, "nm.csv"),
         pjoin(WD, "support.csv"),
+        pjoin(WD, "bpc.csv"),
         # pjoin(WD, "downstream.csv"),
         #
         # prepare_data.smk

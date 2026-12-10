@@ -14,9 +14,9 @@ rule get_support:
             size=SIZES,
         ),
         expand(
-          pjoin(WD, "n{n}", "tables-supp", "mgc-real.{size}.csv"),
-          n=Ns,
-          size=SIZES,
+            pjoin(WD, "n{n}", "tables-supp", "mgc-real.{size}.csv"),
+            n=Ns,
+            size=SIZES,
         ),
         #expand(
         #    pjoin(WD, "n{n}", "tables-supp", "mgc-haploid.cov{cov}.{size}.csv"),
@@ -43,27 +43,28 @@ rule get_support:
         pjoin(WD, "support.csv"),
     shell:
         """
-        head -1 {input[0]} > {output}
-        for i in {input} ; do sed '1d' $i ; done >> {output}
+        head -1 {input[0]} >{output}
+        for i in {input}; do sed '1d' $i; done >>{output}
         """
 
 
 rule get_support_original:
     input:
         gfa=pjoin(WD, "n{n}", "pangenome-{graph}.gfa"),
+        novel=pjoin(WD, "n{n}", "pangenome-{graph}.gfa.novel.txt"),
         gaf=pjoin(WD, "n{n}", "truecontigs-aln", "original-{graph}.{size}.gaf"),
         bed=BED,
     output:
         csv=pjoin(WD, "n{n}", "tables-supp", "{graph}.{size}.csv"),
-    params:
-        cov=",".join([str(x) for x in coverages]),
     conda:
         "../envs/intervaltree.yaml"
     threads: workflow.cores / 4
+    params:
+        cov=",".join([str(x) for x in coverages]),
     shell:
         """
-        python3 ./utils/get_support.py -t original-{wildcards.graph} -l {wildcards.size} -c {params.cov} -s {sample} -n {wildcards.n} {input.gfa} {input.gaf} > {output.csv}.unflagged
-        python3 ./utils/flag_vertices.py {input.gfa} {output.csv}.unflagged {input.bed} > {output.csv}
+        python3 ./utils/get_support.py --tool original-{wildcards.graph} -l {wildcards.size} -c {params.cov} -n {wildcards.n} {input.novel} {input.gaf} >{output.csv}.unflagged
+        python3 ./utils/flag_vertices.py {input.gfa} {output.csv}.unflagged {input.bed} >{output.csv}
         """
 
 
@@ -73,6 +74,9 @@ rule get_support_original:
 rule get_support_mgc:
     input:
         gfa=pjoin(WD, "n{n}", "cov{cov}", "mgcactus", "pangenome-mgcactus.gfa"),
+        novel=pjoin(
+            WD, "n{n}", "cov{cov}", "mgcactus", "pangenome-mgcactus.gfa.novel.txt"
+        ),
         gaf=pjoin(WD, "n{n}", "truecontigs-aln", "mgcactus.cov{cov}.{size}.gaf"),
         bed=BED,
     output:
@@ -82,25 +86,26 @@ rule get_support_mgc:
     threads: workflow.cores / 4
     shell:
         """
-        python3 ./utils/get_support.py -t mgcactus -l {wildcards.size} -c {wildcards.cov} -s {sample} -n {wildcards.n} {input.gfa} {input.gaf} > {output.csv}.unflagged
-        python3 ./utils/flag_vertices.py {input.gfa} {output.csv}.unflagged {input.bed} > {output.csv}
+        python3 ./utils/get_support.py --tool mgcactus -l {wildcards.size} -c {wildcards.cov} -n {wildcards.n} {input.novel} {input.gaf} >{output.csv}.unflagged
+        python3 ./utils/flag_vertices.py {input.gfa} {output.csv}.unflagged {input.bed} >{output.csv}
         """
 
-rule get_support_mgc_haploid:
-    input:
-        gfa=pjoin(WD, "n{n}", "cov{cov}", "mgcactus", "pangenome-mgcactus-haploid.gfa"),
-        gaf=pjoin(WD, "n{n}", "truecontigs-aln", "mgcactus-haploid.cov{cov}.{size}.gaf"),
-        bed=BED,
-    output:
-        csv=pjoin(WD, "n{n}", "tables-supp", "mgc-haploid.cov{cov}.{size}.csv"),
-    conda:
-        "../envs/intervaltree.yaml"
-    threads: workflow.cores / 4
-    shell:
-        """
-        python3 ./utils/get_support.py -t mgcactus-haploid -l {wildcards.size} -c {wildcards.cov} -s {sample} -n {wildcards.n} {input.gfa} {input.gaf} > {output.csv}.unflagged
-        python3 ./utils/flag_vertices.py {input.gfa} {output.csv}.unflagged {input.bed} > {output.csv}
-        """
+
+# rule get_support_mgc_haploid:
+#     input:
+#         gfa=pjoin(WD, "n{n}", "cov{cov}", "mgcactus", "pangenome-mgcactus-haploid.gfa"),
+#         gaf=pjoin(WD, "n{n}", "truecontigs-aln", "mgcactus-haploid.cov{cov}.{size}.gaf"),
+#         bed=BED,
+#     output:
+#         csv=pjoin(WD, "n{n}", "tables-supp", "mgc-haploid.cov{cov}.{size}.csv"),
+#     conda:
+#         "../envs/intervaltree.yaml"
+#     threads: workflow.cores / 4
+#     shell:
+#         """
+#         python3 ./utils/get_support.py -t mgcactus-haploid -l {wildcards.size} -c {wildcards.cov} -s {sample} -n {wildcards.n} {input.gfa} {input.gaf} > {output.csv}.unflagged
+#         python3 ./utils/flag_vertices.py {input.gfa} {output.csv}.unflagged {input.bed} > {output.csv}
+#         """
 
 # rule get_support_mgcunchop:
 #     input:
@@ -122,19 +127,20 @@ rule get_support_mgc_haploid:
 rule get_support_mgcreal:
     input:
         gfa=pjoin(WD, "n{n}", "mgcactus", "pangenome-mgcactus-real.gfa"),
+        novel=pjoin(WD, "n{n}", "mgcactus", "pangenome-mgcactus-real.gfa.novel.txt"),
         gaf=pjoin(WD, "n{n}", "truecontigs-aln", "mgcactus-real.{size}.gaf"),
         bed=BED,
     output:
         csv=pjoin(WD, "n{n}", "tables-supp", "mgc-real.{size}.csv"),
-    params:
-        cov=",".join([str(x) for x in coverages]),
     conda:
         "../envs/intervaltree.yaml"
     threads: workflow.cores / 4
+    params:
+        cov=",".join([str(x) for x in coverages]),
     shell:
         """
-        python3 ./utils/get_support.py -t mgcactus-real -l {wildcards.size} -c {params.cov} -s {sample} -n {wildcards.n} {input.gfa} {input.gaf} > {output.csv}.unflagged
-        python3 ./utils/flag_vertices.py {input.gfa} {output.csv}.unflagged {input.bed} > {output.csv}
+        python3 ./utils/get_support.py --tool mgcactus-real -l {wildcards.size} -c {params.cov} -n {wildcards.n} {input.novel} {input.gaf} >{output.csv}.unflagged
+        python3 ./utils/flag_vertices.py {input.gfa} {output.csv}.unflagged {input.bed} >{output.csv}
         """
 
 
@@ -144,6 +150,13 @@ rule get_support_mgcreal:
 rule get_support_palss:
     input:
         gfa=pjoin(WD, "n{n}", "cov{cov}", "palss", "augmented-{graph}.d{d}.w{w}.gfa"),
+        novel=pjoin(
+            WD,
+            "n{n}",
+            "cov{cov}",
+            "palss",
+            "augmented-{graph}.d{d}.w{w}.gfa.novel.txt",
+        ),
         gaf=pjoin(
             WD,
             "n{n}",
@@ -163,6 +176,6 @@ rule get_support_palss:
     threads: workflow.cores / 4
     shell:
         """
-        python3 ./utils/get_support.py -t palss-d{wildcards.d}-w{wildcards.w} -l {wildcards.size} -c {wildcards.cov} -n {wildcards.n} {input.gfa} {input.gaf} > {output.csv}.unflagged
-        python3 ./utils/flag_vertices.py {input.gfa} {output.csv}.unflagged {input.bed} > {output.csv}
+        python3 ./utils/get_support.py --tool palss-d{wildcards.d}-w{wildcards.w} -l {wildcards.size} -c {wildcards.cov} -n {wildcards.n} {input.novel} {input.gaf} >{output.csv}.unflagged
+        python3 ./utils/flag_vertices.py {input.gfa} {output.csv}.unflagged {input.bed} >{output.csv}
         """
