@@ -175,8 +175,6 @@ rule hifiasm_ec:
 #         minimap2 -t{threads} --MD -ax map-hifi --eqx {input.fa} {input.fq} | samtools view -bS | samtools sort > {output.bam}
 #         samtools index {output.bam}
 #         """
-
-
 # rule align_corrected_reads:
 #     input:
 #         fa=FA,

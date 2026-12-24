@@ -24,12 +24,13 @@ def main():
     df = pd.read_csv(fn)
 
     df = df[(df["n"] == 64) & (df["coverage"] == 10)]
-    df = df[df["cov"] >= 0.9]
+    df = df[df["cov"] >= 0.995]
+    df = df[df["clen"] == 50000]
 
     graphs = {
         "palss-d0.5-w2": "palss",
-        "mgcactus": "MGC",
-        "original-full": "Truth",
+        "mgcactus": "MinigraphCactus",
+        "original-full": "HPRC",
     }
     df["tool"] = df["tool"].replace(graphs)
     graphs = list(graphs.values())
@@ -55,20 +56,25 @@ def main():
         # legend_loc="upper left",
         # ax=ax3,
         # legend_loc=None,
-        # figsize=(9, 7),
+        figsize=(7, 7),
     )
     plt.tight_layout()
-    plt.show()
+    # plt.show()
+    plt.savefig("x.pdf", dpi=300)
 
     interesting = wide_df[
-        (wide_df["palss"] == 0) & (wide_df["Truth"] == 0) & (wide_df["MGC"] > 0)
+        (wide_df["palss"] == 0)
+        & (wide_df["HPRC"] == 0)
+        & (wide_df["MinigraphCactus"] > 0)
     ]
-    # print(interesting[interesting["type"] == "Simple"].to_csv())
+
+    # interesting_reads = interesting[(interesting["type"] == "Simple")]["read"].tolist()
+    # print("\n".join(interesting_reads))
 
     interesting_reads = interesting[
-        (interesting["type"] == "Simple") & (interesting["MGC"] == 2)
+        (interesting["type"] == "Simple") & (interesting["MinigraphCactus"] == 2)
     ]["read"].tolist()
-    print("\n".join(interesting_reads))
+    # print("\n".join(interesting_reads))
 
 
 if __name__ == "__main__":

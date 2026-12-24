@@ -28,9 +28,9 @@ rule get_nm:
             size=SIZES,
         ),
         expand(
-          pjoin(WD, "n{n}", "tables-nm", "mgc-real.{size}.csv"),
-          n=Ns,
-          size=SIZES,
+            pjoin(WD, "n{n}", "tables-nm", "mgc-real.{size}.csv"),
+            n=Ns,
+            size=SIZES,
         ),
         # expand(
         #    pjoin(WD, "n{n}", "tables-nm", "mgc-haploid.cov{cov}.{size}.csv"),
@@ -134,6 +134,7 @@ rule get_nm_mgc:
 #         """
 #         python3 ./utils/get_nm.py -t mgcactus-unchop -l {wildcards.size} -c {wildcards.cov} -n {wildcards.n} {input.gaf} {input.txt} > {output.csv}
 #         """
+
 
 rule get_nm_mgc_haploid:
     input:

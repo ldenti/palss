@@ -14,17 +14,27 @@ sns.set_theme(style="ticks", rc=custom_params)
 
 def get_pr(pdf, rdf, label):
     pdf.loc[pdf["qual"] == -1, "qual"] = 0
-    pdf = (
-        pdf.groupby(["tool", "n", "coverage"])[["supp", "qual", "l"]]
-        .apply(
-            lambda x: pd.Series(
-                {
-                    "P": (x["qual"] * x["l"]).sum() / x["l"].sum(),
-                }
-            )
+    def summarize(group):
+        vertices = group[group["kind"] == "vertex"]
+        vertices["l"] = vertices["l"].astype(int)
+        edges = group[group["kind"] == "edge"]
+        return pd.Series(
+            {
+                "Pv": (vertices["supp"] > 0).mean(),
+                "Pb": (vertices["qual"] * vertices["l"]).sum() / vertices["l"].sum(),
+                "Pe": (edges["supp"] > 0).mean(),
+            }
         )
+
+    pdf = (
+        pdf.groupby(["tool", "n", "coverage"])[["supp", "qual", "l", "kind"]]
+        .apply(summarize)
         .reset_index()
     )
+    # XXX: Pooled Precision (Micro-Average)
+    # Simple Average (Macro-Average)
+    pdf["P"] = (pdf["Pv"] + pdf["Pb"] + pdf["Pe"]) / 3
+    # pdf["P"] = pdf["Pb"]
 
     rdf = (
         rdf.groupby(["tool", "n", "coverage"])[["nm"]]
@@ -78,15 +88,18 @@ def main():
 
     pdf = pd.read_csv(args.PT)
     pdf = pdf[pdf["n"].isin([8, 32, 64])]
-    pdf = pdf[pdf["kind"] == "vertex"]
+    # pdf = pdf[pdf["kind"] == "vertex"]
     pdf = pdf[pdf["clen"] == args.l]
-    pdf["l"] = pdf["l"].astype(int)
 
     rdf = pd.read_csv(args.RT)
     rdf = rdf[rdf["cov"] >= args.c]
     rdf = rdf[rdf["n"].isin([8, 32, 64])]
 
-    df_all = get_pr(pdf, rdf, "All")
+    df_all = get_pr(
+        pdf[pdf["type"].isin(["Simple", "Complex"])],
+        rdf[rdf["type"].isin(["Simple", "Complex"])],
+        "All",
+    )
     df_smp = get_pr(
         pdf[pdf["type"] == "Simple"], rdf[rdf["type"] == "Simple"], "Simple"
     )
@@ -96,7 +109,7 @@ def main():
 
     df = pd.concat([df_all, df_smp, df_cpx])
     df = clean_df(df)
-    print(df)
+    print(df.to_string())
 
     ### === Plotting ===
     Ns = df["n"].unique()
@@ -125,7 +138,7 @@ def main():
                 style="Coverage",
                 s=75,
                 ax=ax,
-                legend=True if row == 2 and col == 2 else False,
+                legend=True if row == 0 and col == 0 else False,
             )
             sns.lineplot(
                 data=subdf,

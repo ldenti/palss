@@ -139,13 +139,13 @@ def main():
     # XXX: hardcoded
     x_name = "tool"
     hue_name = "coverage"
-    x_order = ["Truth", "palss", "MGC"]
+    x_order = ["Truth", "palss", "MGC", "MGC (real)"]
     hue_order = [5, 10, 15]
 
     x_name = "coverage"
     hue_name = "tool"
     x_order = [5, 10, 15]
-    hue_order = ["palss", "MGC", "Truth"]
+    hue_order = ["palss", "MGC",  "MGC (real)", "Truth"]
 
     soft_palette = sns.color_palette("pastel", n_colors=len(hue_order))
     palette = sns.color_palette("bright", n_colors=len(hue_order))

@@ -95,7 +95,10 @@ rule minigraphcactus:
         set +u; source {input.venv}; set -u
         /usr/bin/time -vo {log.time} bash ./utils/run_mgcactus.sh {input.ref} {input.gbz} {sample} {input.fa1} {input.fa2} {params.prefix} {threads} {log.time2} > {output.gfa}
         """
+
+
 # vg mod --unchop {output.gfa} > {output.ugfa}
+
 
 rule fix_real_haplotypes:
     input:
@@ -111,6 +114,8 @@ rule fix_real_haplotypes:
         sed "s/#/_/g" {input.fa2} > {output.fa2}
         samtools faidx {output.fa2}
         """
+
+
 rule minigraphcactus_real:
     input:
         ref=FA,
@@ -136,7 +141,10 @@ rule minigraphcactus_real:
         set +u; source {input.venv}; set -u
         /usr/bin/time -vo {log.time} bash ./utils/run_mgcactus.sh {input.ref} {input.gbz} {sample} {input.fa1} {input.fa2} {params.prefix} {threads} {log.time2} > {output.gfa}
         """
+
+
 # vg mod --unchop {output.gfa} > {output.ugfa}
+
 
 rule minigraphcactus_haploid:
     input:

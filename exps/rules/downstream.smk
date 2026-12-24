@@ -86,8 +86,6 @@
 #         """
 #         python3 ./utils/get_nm.py -t palss-d{wildcards.d}-w{wildcards.w} -l 0 -c {wildcards.cov} -n {wildcards.n} {input.gaf} {input.txt} > {output.csv}
 #         """
-
-
 # rule get_downstream_mgc:
 #     input:
 #         gaf=rules.graphaligner_reads_mgc.output.gaf,

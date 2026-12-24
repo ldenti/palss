@@ -139,7 +139,7 @@ rule palss_augment:
     log:
         time=pjoin(WD, "times", "palss-augment.time"),
         log=pjoin(WD, "palss", "augmentation.log"),
-    threads: 4 # workflow.cores
+    threads: 4  # workflow.cores
     params:
         wd=pjoin(WD, "palss", "augment-wd"),
     shell:

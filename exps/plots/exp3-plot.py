@@ -1,12 +1,10 @@
 import argparse
 
-import numpy as np
-import pandas as pd
 import matplotlib.pyplot as plt
+import pandas as pd
 import seaborn as sns
-from matplotlib.ticker import FuncFormatter
-
 import venn
+from matplotlib.ticker import FuncFormatter
 
 # from matplotlib_venn import venn2
 # from matplotlib_venn.layout.venn2 import DefaultLayoutAlgorithm
@@ -27,6 +25,7 @@ def main():
     parser = argparse.ArgumentParser()
 
     parser.add_argument("CSV")
+    parser.add_argument("-p", type=str, default="palss")
     parser.add_argument("-c", type=float, default=0.995)
     parser.add_argument("-m", type=int, default=5)
     parser.add_argument("--peak", action="store_true")
@@ -38,7 +37,6 @@ def main():
 
     print(df["Coverage"].gt(args.c).mean() * 100)
     print(df.describe(percentiles=[0.05, 0.1, 0.25, 0.5, 0.75]))
-
     df = df[df["Coverage"] >= args.c]
 
     graphs = df["Reference"].unique()
@@ -46,6 +44,21 @@ def main():
         zeros = len(df[(df["Reference"] == g) & (df["NM"] == 0)])
         size = len(df[df["Reference"] == g])
         print(g, zeros, size, zeros / size)
+
+    tools = {
+        args.p: "palss",
+        "assembly": "Assembly",
+        "original": "HPRCv2",
+        "reference": "Reference",
+        # "Reference": "Reference",
+        # "Augmented": "palss",
+        # "Assembly": "Assembly",
+        # "Original": "HPRCv2",
+    }
+    df = df[df["Reference"].isin(tools)]
+    df["Reference"] = df["Reference"].map(tools)
+    graphs = df["Reference"].unique()
+    graphs = ["palss", "HPRCv2", "Assembly", "Reference"]
 
     df.loc[df["NM"].values > args.m, "NM"] = args.m
     if not args.peak:
@@ -60,6 +73,10 @@ def main():
     # flatten columns: nm_<tool>, run_<tool>
     wide.columns = [f"{metric}_{tool}" for metric, tool in wide.columns]
     wide = wide.reset_index()
+
+    to_dump = wide[wide["NM_Assembly"] > wide["NM_HPRCv2"]]
+    for row in to_dump.itertuples(index=False):
+        print("R", row.Read, row.NM_Assembly, row.NM_HPRCv2)
 
     wide = wide[wide["NM_Assembly"] < wide["NM_HPRCv2"]]
 
@@ -81,7 +98,6 @@ def main():
         .reset_index()
         .rename_axis(None, axis=1)
     )
-
     subdf = subdf.dropna(subset=["NM"])
     # if args.noruns:
     #     df = df[df["run"] == False]
@@ -90,11 +106,7 @@ def main():
     for g in graphs:
         zeros = len(subdf[(subdf["Reference"] == g) & (subdf["NM"] == 0)])
         size = len(subdf[subdf["Reference"] == g])
-        print(0, g, zeros, size, zeros / size)
-
-    # refs = ["palss-00", "original", "assembly", "reference"]
-    # df = df[df["Reference"].isin(refs)]
-    # subdf = subdf[subdf["Reference"].isin(refs)]
+        print(0, g, zeros, size, zeros / size if size != 0 else "nan")
 
     fig, (ax1, ax2, ax3) = plt.subplots(1, 3, figsize=(10, 4))
 
@@ -137,11 +149,6 @@ def main():
             lambda value, position: f"{value / 1000:g}k" if value != 0 else "0"
         )
     )
-    # plt.tight_layout()
-    # plt.show()
-    # plt.close()
-
-    # fig, ax = plt.subplots(1, 1, figsize=(6, 6))
 
     zeros_assembly = set(
         subdf[(subdf["Reference"] == "Assembly") & (subdf["NM"] == 0)]["Read"].unique()
@@ -163,7 +170,7 @@ def main():
     venn.venn(
         dataset_dict,
         fmt="{size}\n({percentage:.1f}%)",
-        cmap=sns.color_palette()[2:],
+        cmap=sns.color_palette()[0:3:2][::-1],
         fontsize=10,
         legend_loc="upper left",
         ax=ax3,
@@ -186,13 +193,16 @@ def main():
     # ax1.set_anchor("N")
     # ax2.set_anchor("N")
     # ax3.set_anchor("N")
-
     # ax3.set_aspect("auto")
 
     # fig.align_titles()
     # plt.tight_layout(pad=0)
+
     plt.tight_layout()
-    plt.show()
+    if args.o:
+        plt.savefig(args.o, dpi=300, bbox_inches="tight")
+    else:
+        plt.show()
 
 
 if __name__ == "__main__":

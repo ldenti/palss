@@ -20,7 +20,6 @@ vg view hprc-v2.0-mc-chm13.gbz > hprc-v2.0-mc-chm13.gfa
 # Get NA12878 reads
 wget https://42basepairs.com/download/s3/platinum-pedigree-data/data/hifi/mapped/CHM13/NA12878.CHM13.haplotagged.bam
 wget https://42basepairs.com/download/s3/platinum-pedigree-data/data/hifi/mapped/CHM13/NA12878.CHM13.haplotagged.bam.bai
-samtools view -b -s 42.1 NA12878.CHM13.haplotagged.bam | samtools fastq > NA12878.10x.fq
 
 # Get NA12878 assembly
 wget https://42basepairs.com/download/s3/platinum-pedigree-data/assemblies/NA12878/verkko/1.3.1/assembly.haplotype1.fasta
@@ -46,12 +45,12 @@ cd ..
 
 ### Experiment 1 - Sketching
 ```
-snakemake -c16 -p -s sketch_analysis.smk --config fa=chm13v2.0.fa gbz=hprc-v2.0-mc-chm13.gbz fq=NA12878.10x.fq wd=palss-sketch_analysis [-n]
-python3 ./plots/plot_sketch_analysis.py fa palss-sketch_analysis/d0.5/missed_regions.g15000.bed chm13v2.0.fa.fai complex.bed
-python3 ./plots/plot_sketch_analysis.py fq palss-sketch_analysis/d0.5/reads.txt
+snakemake -c16 -p -s exp1.smk --config fa=chm13v2.0.fa gbz=hprc-v2.0-mc-chm13.gbz fq=NA12878.10x.fq wd=palss-sketch_analysis [-n]
+python3 ./plots/sketch_analysis.py fa palss-sketch_analysis/d0.5/missed_regions.g15000.bed chm13v2.0.fa.fai complex.bed
+python3 ./plots/sketch_analysis.py fq palss-sketch_analysis/d0.5/reads.txt
 ```
 
-### Experiment 2 - Simulated data
+### Experiment 2 - Augmentation from real graphs and simulated reads
 ```
 # Get single (or multi) chromosome(s) data
 samtools faidx chm13v2.0.fa chr1 chr20 > chr1-20.fa
@@ -62,49 +61,32 @@ vg combine chr1.vg chr20.vg > chr1-20.vg
 vg gbwt --gbz-format -g chr1-20.gbz --xg-name chr1-20.vg --index-paths
 egrep '^chr(1|20)[[:space:]]' complex.bed > chr1-20.bed
 
-# edit config/exp2.yaml
-
-snakemake -c32 -p --use-conda -s augment.smk --configfile config/exp2.yaml --keep-going [-n]
+# edit config/exp2.yaml and run:
+snakemake -c32 -p --use-conda -s exp2.smk --configfile config/exp2.yaml --keep-going [-n]
 
 # to merge results of several runs (e.g., different seeds):
 bash ./utils/merge_runs.sh ${SMK_WD1} ${SMK_WD2} ${SMK_WD3} ...
+# this will create merged_support.csv and merged_nm.csv in the current directory, which can be used for plotting
+
+# single-individual plot
+python3 ./plots/pr_plot.py ${SMK_WD}/support.csv ${SMK_WD}/nm.csv
+# NM distribution plot
+python3 ./plots/plot_nm.py ${SMK_WD}/nm.csv
+# multi-individual plot
+python3 ./plots/pr_plot.wsample.py merged_support.csv merged_nm.csv
 ```
 
+### Experiment 3 - HPRCv2 augmentation from real reads
 ```
-python3 ./plots/plot_exp2.py ${SMK_WD}/support.csv ${SMK_WD}/nm.csv
-python3 ./plots/plot_exp2.venn.py ${SMK_WD}/nm.csv
-python3 ./plots/plot_exp2.supp.py ${SMK_WD}/support.csv ${SMK_WD}/nm.csv
-python3 ./plots/plot_recall.py --nm 25 --steps 1 ${SMK_WD}/nm.csv
-python3 ./plots/plot_exp2.wsample.py -x HG03742 -y HG01993 ${HG03742_WD}/support.csv ${HG03742_WD}/nm.csv ${HG01993_WD}/support.csv ${HG01993_WD}/nm.csv
-python3 ./plots/build_pop_table.py ${SMK_WD}/n64/samples-full.list ./data/hprc_release2_sample_metadata.csv
-```
+# Subsample reads from NA12878.CHM13.haplotagged.bam to get 10x coverage (2 times, with different seeds)
+samtools view -b -s 42.1 NA12878.CHM13.haplotagged.bam | samtools fastq > NA12878-10x.s42.fq
+samtools view -b -s 23.1 NA12878.CHM13.haplotagged.bam | samtools fastq > NA12878-10x.s23.fq
 
-### Experiment 3 - Real data
-```
-### PALSS ###
-mkdir palss
-\time -v ../palss sketch -@32 -w palss/sketching-wd hprc-v2.0-mc-chm13.gbz > palss/pangenome.skt
-\time -v sh -c "LD_LIBRARY_PATH="$PWD/../lib" ../build/gbwtgraph-prefix/src/gbwtgraph/bin/gbz_extract --threads 32 --progress hprc-v2.0-mc-chm13.gbz | ../build/rb3-prefix/src/rb3/ropebwt3 build -t32 -Ld - > palss/pangenome.fmd"
-\time -v ../palss sfs -@32 hprc-v2.0-mc-chm13.gbz palss/pangenome.skt palss/pangenome.fmd palss/reads.ec.fa > palss/specific_strings.new.txt
-\time -v ../palss align -@32 hprc-v2.0-mc-chm13.gbz palss/specific_strings.txt > palss/consensus.gaf
-\time -v ../palss augment -@4 -c -w palss/exp3-wd -g consensus-refined.gaf hprc-v2.0-mc-chm13.gbz palss/consensus.gaf > palss/pangenome-augmented.gfa
+# update config/exp3.yaml and run:
+snakemake -c32 -p --use-conda -s exp3.smk --configfile config/exp3.yaml --keep-going [-n]
 
-### Reads alignment ###
-# to HPRCv2 graph
-GraphAligner --graph hprc-v2.0-mc-chm13.gfa --reads NA12878.10x.fq --alignments-out reads_to_original.gaf --preset vg --threads 32
-
-# to reference genome
-minimap2 -ax map-hifi --MD --eqx -Y -t32 chm13v2.0.fa NA12878.10x.fq | samtools view -bS | samtools sort > reads_to_reference.bam
-samtools index reads_to_reference.bam
-
-# to assembly
-minimap2 -ax map-hifi --MD --eqx -Y -t32 assembly.haplotypes.fasta NA12878.10x.fq | samtools view -bS | samtools sort > reads_to_assembly.bam 
-samtools index reads_to_reference.bam
-
-# to augmented graph
-GraphAligner --graph palss/pangenome-augmented.gfa --reads NA12878.10x.fq --alignments-out reads_to_augmented.gaf --preset vg --threads 32
-
-### Summarize NM ###
-python3 utils/get_nm_table.py --gaf HPRCv2 reads_to_original.gaf palss reads_to_augmented.gaf --bam T2T-CHM13 reads_to_reference.bam Assembly reads_to_assembly.bam > nm.csv
-python3 ./plots/plot_exp3.py nm.csv
+python3 ./plots/exp3-plot.py ${SMK_WD}/nm-reads.1.csv > reads_to_check-1.txt
+python3 ./plots/exp3-plot.py ${SMK_WD}/nm-reads.2.csv > reads_to_check-2.txt
+python3 ./utils/check_homopolymer.py ${SMK_WD}/reads-1/reads_to_assembly.bam reads_to_check-1.txt > reads_to_check-1.homo-str.txt
+cut -f8 -d" " reads_to_check-1.homo-str.txt | sort | uniq -c
 ```

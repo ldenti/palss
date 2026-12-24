@@ -1,0 +1,273 @@
+import argparse
+import pandas as pd
+import numpy as np
+from matplotlib.transforms import ScaledTranslation
+import matplotlib.pyplot as plt
+import seaborn as sns
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("CSV")
+#     parser.add_argument("-c", default=0.995, type=float)
+#     # parser.add_argument("-t", default="", type=str)
+    parser.add_argument("-l", default=50000, type=int)
+#     # parser.add_argument("-s", action="store_true")
+#     #
+#     parser.add_argument("-o", default="", type=str)
+#     parser.add_argument("--title", default="", type=str)
+
+    args = parser.parse_args()
+
+    df = pd.read_csv(args.CSV)
+    df = df[df["n"].isin([8, 32, 64])]
+    df = df[df["kind"] == "vertex"]
+    df = df[df["clen"] == args.l]
+
+    tools = {
+        "mgcactus": "MinigraphCactus",
+        # "mgcactus-real": "MGC (real)",
+        "original-full": "HPRC",
+        "palss-d0.5-w2": "palss",
+    }
+    df = df[df["tool"].isin(tools)]
+    df["tool"] = df["tool"].map(tools)
+    
+    df = df.rename(columns={"tool": "Graph", "coverage": "Coverage"})
+
+    df.loc[df["qual"] == -1, "qual"] = 0
+    df["l"] = df["l"].astype(int)
+
+    print(df.head())
+
+    df = (df.groupby(["Graph", "n", "Coverage"])[["supp", "l", "qual"]]
+            .apply(
+                lambda x: pd.Series(
+                    {
+                        "SupportedVertices" : (x["supp"] > 0).sum(),
+                        "SupportedBases": (x["qual"] * x["l"]).sum(),
+                        "NovelVertices" : (x["supp"] >= 0).sum(),
+                        "NovelBases": (x["l"]).sum(),
+                    }
+                )
+            )
+            .reset_index()
+        )
+    df["ratio"] = df["NovelBases"] / df["NovelVertices"]
+    df["ratio_s"] = df["SupportedBases"] / df["SupportedVertices"]
+    print(df)
+
+    # ratio_df = df.melt(
+    #     id_vars=["n", "Coverage", "Graph"],
+    #     value_vars=["ratio", "ratio_s"],    
+    #     var_name="Ratio",
+    #     value_name="Value",
+    # )
+    # ratio_df = ratio_df[(ratio_df["Graph"] != "HPRC") | ((ratio_df["Graph"] == "HPRC") & (ratio_df["Coverage"] == 15))]
+    # print(ratio_df)
+    # ratio_df["Run"] = "n=" + ratio_df["n"].astype(str) + " (" + ratio_df["Coverage"].astype(str) + "x)"
+
+    # fig, axes = plt.subplots(1, 3, figsize=(9, 4))
+    # for i, n in enumerate([8, 32, 64]):
+    #     ax = axes[i]
+    #     subdf = ratio_df[ratio_df["n"] == n]
+    #     sns.pointplot(data=subdf[subdf["Coverage"] == 5], x="Ratio", y="Value", hue="Graph", linestyle="--", dodge=True, ax=ax)
+    #     sns.pointplot(data=subdf[subdf["Coverage"] == 10], x="Ratio", y="Value", hue="Graph", linestyle="-.", dodge=True, ax=ax)
+    #     sns.pointplot(data=subdf[subdf["Coverage"] == 15], x="Ratio", y="Value", hue="Graph", linestyle=":", dodge=True, ax=ax)
+    
+    # sns.swarmplot(data=ratio_df, x="Ratio", y="Value", hue="Graph", alpha=0.5, legend=False)
+    # sns.violinplot(data=ratio_df, x="Graph", y="Value", hue="Ratio", dodge=True, fill=False)
+    # sns.swarmplot(data=ratio_df, x="Graph", y="Value", hue="Ratio", dodge=True) # , alpha=0.5, legend=False)
+    # sns.stripplot(data=ratio_df, x="Graph", y="Value", hue="Ratio", dodge=True) # , alpha=0.5, legend=False)
+
+    palette = dict(zip(sorted(df["Graph"].unique()), sns.color_palette(n_colors=df["Graph"].nunique())))
+    ax = sns.scatterplot(data=df, x="NovelVertices", y="NovelBases", style="n", hue="Graph", s=50, palette=palette)
+
+    # arrows between consecutive coverages, one chain per (Graph, n)
+    for (graph, n), g in df.groupby(["Graph", "n"]):
+        g = g.sort_values("Coverage")
+        xs, ys = g["NovelVertices"].to_numpy(), g["NovelBases"].to_numpy()
+        color = palette[graph]
+        for i in range(len(g) - 1):
+            ax.annotate("", xy=(xs[i + 1], ys[i + 1]), xytext=(xs[i], ys[i]),
+                        arrowprops=dict(arrowstyle="->", color=color, lw=1,
+                                        shrinkA=4, shrinkB=4), zorder=1)
+
+    # isolines: bases = k * vertices
+    xmax = df["NovelVertices"].max() * 1.05
+    ymax = df["NovelBases"].max() * 1.05
+    ax.set_xlim(0, xmax)
+    ax.set_ylim(0, ymax)
+    plt.tight_layout()  # axes geometry must be final to get the on-screen slope
+
+    gap, shift = 5, 4  # points: distance below the line, distance back from its end
+    for k in [2, 5, 10, 15, 20]:
+        # end of the line inside the axes: it exits through the top or the right edge
+        x_end = min(xmax, ymax / k)
+        ax.plot([0, x_end], [0, k * x_end], color="0.6", linestyle="--", linewidth=0.8, zorder=0)
+
+        p0 = ax.transData.transform((0, 0))
+        p1 = ax.transData.transform((x_end, k * x_end))
+        theta = np.arctan2(p1[1] - p0[1], p1[0] - p0[0])
+        # move back along the line and perpendicular (below) to it, so the gap is uniform
+        dx = -shift * np.cos(theta) + gap * np.sin(theta)
+        dy = -shift * np.sin(theta) - gap * np.cos(theta)
+        offset = ScaledTranslation(dx / 72, dy / 72, ax.figure.dpi_scale_trans)
+        ax.text(x_end, k * x_end, f"{k} bp/vertex", transform=ax.transData + offset,
+                ha="right", va="top", rotation=np.degrees(theta), rotation_mode="anchor",
+                fontsize=8, color="0.4")
+
+    plt.show()
+
+
+    # wide = df.pivot(
+    #     index=["n", "Coverage"], columns="Graph", values="SupportedBases"
+    # )
+    # ratio_df = pd.DataFrame(
+    #     {
+    #         "palss": wide["palss"] / wide["HPRC"],
+    #         "MinigraphCactus": wide["MinigraphCactus"] / wide["HPRC"],
+    #     }
+    # ).reset_index()
+    # print(ratio_df)
+
+    # ratio_df = ratio_df.melt(
+    #     id_vars=["n", "Coverage"],
+    #     value_vars=["palss", "MinigraphCactus"],
+    #     var_name="Graph",
+    #     value_name="Ratio",
+    # )
+
+    # # sns.set(style="whitegrid")
+    # # plt.figure(figsize=(10, 6))
+
+    # sns.lineplot(
+    #     data=ratio_df,
+    #     x="Coverage",
+    #     y="Ratio",
+    #     hue="Graph",
+    #     style="n",
+    #     markers=True,
+    #     errorbar=None
+    # )
+    # plt.title("Supported Bases Ratio")
+
+
+
+
+# THEME = os.getenv("ANYPLOT_THEME", "light")
+# PAGE_BG = "#FAF8F1" if THEME == "light" else "#1A1A17"
+# ELEVATED_BG = "#FFFDF6" if THEME == "light" else "#242420"
+# INK = "#1A1A17" if THEME == "light" else "#F0EFE8"
+# INK_SOFT = "#4A4A44" if THEME == "light" else "#B8B7B0"
+# INK_MUTED = "#6B6A63" if THEME == "light" else "#A8A79F"
+
+# BEFORE_COLOR = "#009E73"  # Imprint position 1 — first series
+# AFTER_COLOR = "#C475FD"  # Imprint position 2
+
+# # Data — page load time (seconds) before and after performance optimisation
+# df = pd.DataFrame(
+#     {
+#         "Page": [
+#             "Home",
+#             "Product Listing",
+#             "Search Results",
+#             "Product Detail",
+#             "Shopping Cart",
+#             "Checkout",
+#             "User Account",
+#             "Blog Index",
+#             "Blog Article",
+#             "Contact Us",
+#             "About Us",
+#             "Order History",
+#         ],
+#         "Before": [4.2, 6.8, 5.5, 5.1, 3.8, 4.9, 3.2, 4.5, 3.6, 2.9, 2.5, 3.9],
+#         "After": [1.4, 2.3, 1.9, 1.7, 1.1, 1.6, 0.9, 1.5, 1.2, 0.8, 0.7, 1.3],
+#     }
+# )
+# df["Reduction"] = df["Before"] - df["After"]
+# df = df.sort_values("Reduction", ascending=True).reset_index(drop=True)
+
+# # Theme-adaptive seaborn styling
+# sns.set_theme(
+#     style="ticks",
+#     rc={
+#         "figure.facecolor": PAGE_BG,
+#         "axes.facecolor": PAGE_BG,
+#         "axes.edgecolor": INK_SOFT,
+#         "axes.labelcolor": INK,
+#         "text.color": INK,
+#         "xtick.color": INK_SOFT,
+#         "ytick.color": INK_SOFT,
+#         "grid.color": INK,
+#         "grid.alpha": 0.12,
+#         "legend.facecolor": ELEVATED_BG,
+#         "legend.edgecolor": INK_SOFT,
+#     },
+# )
+
+# # Canvas — landscape 3200×1800 px (8 × 4.5 in @ dpi=400)
+# fig, ax = plt.subplots(figsize=(8, 4.5), dpi=400, facecolor=PAGE_BG)
+
+# # Linewidth range proportional to reduction magnitude for visual hierarchy
+# red_min = df["Reduction"].min()
+# red_max = df["Reduction"].max()
+
+# # Connecting lines (drawn first, sit beneath dots) — width encodes improvement magnitude
+# for i, row in df.iterrows():
+#     lw = 0.8 + (row["Reduction"] - red_min) / (red_max - red_min) * 1.4
+#     ax.plot([row["Before"], row["After"]], [i, i], color=INK_SOFT, alpha=0.45, linewidth=lw, zorder=1)
+
+# # Dots — seaborn scatterplot for both ends; s=150 for adequate visual weight on 3200×1800
+# sns.scatterplot(
+#     x=df["Before"],
+#     y=range(len(df)),
+#     color=BEFORE_COLOR,
+#     s=150,
+#     label="Before optimisation",
+#     edgecolor=PAGE_BG,
+#     linewidth=0.8,
+#     ax=ax,
+#     zorder=2,
+# )
+# sns.scatterplot(
+#     x=df["After"],
+#     y=range(len(df)),
+#     color=AFTER_COLOR,
+#     s=150,
+#     label="After optimisation",
+#     edgecolor=PAGE_BG,
+#     linewidth=0.8,
+#     ax=ax,
+#     zorder=3,
+# )
+
+# # Delta annotations — reduction in seconds, positioned right of the Before dot
+# for i, row in df.iterrows():
+#     ax.text(row["Before"] + 0.18, i, f"−{row['Reduction']:.1f}s", va="center", ha="left", fontsize=7, color=INK_MUTED)
+
+# # Axes
+# ax.set_yticks(range(len(df)))
+# ax.set_yticklabels(df["Page"])
+# ax.set_xlabel("Page Load Time (seconds)", fontsize=10, color=INK)
+# ax.set_ylabel("", fontsize=10)
+# ax.set_title("dumbbell-basic · python · seaborn · anyplot.ai", fontsize=12, fontweight="medium", color=INK, pad=14)
+# ax.tick_params(axis="both", labelsize=8)
+# ax.set_xlim(0.0, 8.5)
+# ax.set_ylim(-0.7, len(df) - 0.3)
+
+# sns.despine(ax=ax, top=True, right=True)
+# ax.xaxis.grid(True, linewidth=0.6)
+# ax.yaxis.grid(False)
+
+# legend = ax.legend(fontsize=8, loc="lower right", frameon=True, framealpha=1.0, borderpad=0.7)
+# for text in legend.get_texts():
+#     text.set_color(INK)
+
+# fig.subplots_adjust(left=0.18, right=0.95, top=0.93, bottom=0.12)
+# plt.savefig(f"plot-{THEME}.png", dpi=400, facecolor=PAGE_BG)
+# plt.close()
+
+
+if __name__ == "__main__":
+    main()
