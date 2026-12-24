@@ -1,0 +1,9 @@
+wd: /scratch/luca-palss/exp3
+fa: /nfs/projects6/luca-nobackup/chm13v2.0.fa
+fq1: /nfs/projects6/luca-nobackup/palss-exps/exp1/NA12878-10x.s42.fq
+fq2: /nfs/projects6/luca-nobackup/palss-exps/exp1/NA12878-10x.s23.fq
+gbz: /nfs/projects6/luca-nobackup/hprc-v2.0-mc-chm13.gbz
+gfa: /nfs/projects6/luca-nobackup/hprc-v2.0-mc-chm13.gfa
+fmd: /nfs/projects6/luca-nobackup/hprc-v2.0-mc-chm13.gbz.fmd
+skt: /nfs/projects6/luca-nobackup/palss-exps/exp1/results/d0.5/pangenome.skt
+haps: /nfs/projects6/svdss2/svbench-natcomm/NA12878/assembly.haplotypes.fasta
