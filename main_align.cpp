@@ -260,12 +260,13 @@ int main_align(int argc, char *argv[]) {
     //   continue;
     // std::cerr << "=== " << cidx << " ===" << std::endl;
 
-    if (cidx > 0 && cidx % 10000 == 0) {
-      fprintf(
-          stderr,
-          "[M::%s] analyzed %ld clusters in %.3f sec (current rss: %lldGB)\n",
-          __func__, cidx, realtime() - rt, current_rss_kb());
-    }
+    // TODO
+    // if (cidx > 0 && cidx % 10000 == 0) {
+    //  fprintf(
+    //       stderr,
+    //       "[M::%s] analyzed %ld clusters in %.3f sec (current rss: %lldGB)\n",
+    //       __func__, cidx, realtime() - rt, current_rss_kb());
+    // }
 
     if (cluster.size() > 64) {
       // FIXME

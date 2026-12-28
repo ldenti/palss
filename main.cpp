@@ -38,6 +38,7 @@ int main(int argc, char *argv[]) {
   // else if (strcmp(argv[1], "test") == 0)
   //   ret = main_test(argc - 1, argv + 1);
   else {
+    fprintf(stderr, "%s\n", VERSION);
     fprintf(stderr, "%s", MAIN_USAGE);
     return 1;
   }

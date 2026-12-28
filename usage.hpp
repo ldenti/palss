@@ -1,7 +1,7 @@
 #ifndef PALSS_USAGE_H
 #define PALSS_USAGE_H
 
-static const char *const VERSION = "PALSS, v0.0.1";
+static const char *const VERSION = "PALSS, v1.0.0";
 
 static const char *const MAIN_USAGE =
     "Usage: palss [sketch|sfs|align|augment] -h\n";
