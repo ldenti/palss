@@ -1,7 +1,6 @@
 import argparse
 
 import matplotlib.pyplot as plt
-import numpy as np
 import pandas as pd
 import seaborn as sns
 from matplotlib.patches import Patch
@@ -15,6 +14,7 @@ def main():
     parser.add_argument("-x", type=float, default=0.995)
     parser.add_argument("-c", type=int, default=15)
     parser.add_argument("-n", type=int, default=64)
+    parser.add_argument("-l", type=int, default=50000)
     parser.add_argument("-m", type=int, default=1000)
     parser.add_argument("-e", action="store_true")
     parser.add_argument("-o", type=str, default="")
@@ -26,6 +26,7 @@ def main():
     args = parser.parse_args()
 
     df = pd.read_csv(args.CSV)
+    df[df["clen"] == args.l]
     if args.n > 0:
         df = df[df["n"] == args.n]
     if args.c > 0:

@@ -70,6 +70,8 @@ bash ./utils/merge_runs.sh ${SMK_WD1} ${SMK_WD2} ${SMK_WD3} ...
 
 # single-individual plot
 python3 ./plots/pr_plot.py ${SMK_WD}/support.csv ${SMK_WD}/nm.csv
+# venn diagram
+python3 ./plots/exp2-venn.py ${SMK_WD}/nm.csv
 # NM distribution plot
 python3 ./plots/plot_nm.py ${SMK_WD}/nm.csv
 # multi-individual plot

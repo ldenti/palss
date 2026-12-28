@@ -1,31 +1,31 @@
 import argparse
 
+import matplotlib.pyplot as plt
+
 # import numpy as np
 import pandas as pd
-import venn
-import matplotlib.pyplot as plt
 
 # from matplotlib.patches import Patch
 import seaborn as sns
+import venn
 
 
 def main():
     parser = argparse.ArgumentParser()
 
     parser.add_argument("CSV")
-    #     parser.add_argument("-z", "--zeros", action="store_true")
-    #     parser.add_argument("-g", "--greater", action="store_true")
-    #     parser.add_argument("-l", "--lower", action="store_true")
-    #     parser.add_argument("-a", required=True, type=str)
-    #     parser.add_argument("-b", required=True, type=str)
+    parser.add_argument("-c", type=int, default=10)
+    parser.add_argument("-n", type=int, default=64)
+    parser.add_argument("-l", type=int, default=50000)
+    parser.add_argument("-o", type=str, default="")
     args = parser.parse_args()
 
     fn = args.CSV
     df = pd.read_csv(fn)
 
-    df = df[(df["n"] == 64) & (df["coverage"] == 10)]
+    df = df[(df["n"] == args.n) & (df["coverage"] == args.c)]
     df = df[df["cov"] >= 0.995]
-    df = df[df["clen"] == 50000]
+    df = df[df["clen"] == args.l]
 
     graphs = {
         "palss-d0.5-w2": "palss",
@@ -59,8 +59,10 @@ def main():
         figsize=(7, 7),
     )
     plt.tight_layout()
-    # plt.show()
-    plt.savefig("x.pdf", dpi=300)
+    if args.o == "":
+        plt.show()
+    else:
+        plt.savefig(args.o, dpi=300)
 
     interesting = wide_df[
         (wide_df["palss"] == 0)
@@ -74,7 +76,7 @@ def main():
     interesting_reads = interesting[
         (interesting["type"] == "Simple") & (interesting["MinigraphCactus"] == 2)
     ]["read"].tolist()
-    # print("\n".join(interesting_reads))
+    print("\n".join(interesting_reads))
 
 
 if __name__ == "__main__":

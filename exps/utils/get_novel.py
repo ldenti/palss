@@ -1,6 +1,6 @@
-import sys
 import argparse
 import re
+import sys
 
 
 def load_graph(gfa_fn, sample=""):

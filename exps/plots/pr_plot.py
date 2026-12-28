@@ -37,14 +37,14 @@ def get_pr(pdf, rdf, label):
     pdf = (
         pdf.groupby(["tool", "n", "coverage"])[["supp", "l", "kind"]]
         # pdf.groupby(["tool", "n", "coverage"])[["supp", "qual", "l", "kind"]]
-        .apply(summarize).reset_index()
+        .apply(summarize)
+        .reset_index()
     )
     pdf["nn"] = pdf["nn"].astype(int)
     pdf["sum"] = pdf["sum"].astype(int)
     pdf["ll"] = pdf["ll"].astype(int)
     pdf["snn"] = pdf["snn"].astype(int)
 
-    # print(pdf)
     # XXX: Pooled Precision (Micro-Average)
     # Simple Average (Macro-Average)
     pdf["P"] = (pdf["Pv"] + pdf["Pb"] + pdf["Pe"]) / 3
@@ -125,15 +125,14 @@ def main():
 
     df = pd.concat([df_all, df_smp, df_cpx])
     df = clean_df(df)
-    # print(df.to_string())
 
     oneout = pd.concat([oneout_all, oneout_smp, oneout_cpx])
     oneout = clean_df(oneout)
 
     df["Coverage"] = df["Coverage"].astype(str) + "x"
     oneout["Coverage"] = oneout["Coverage"].astype(str) + "x"
+    print(oneout)
 
-    # latex = df[df["type"] == "All"].drop(columns=["type"]).to_latex(index=False, float_format="%.2f")
     latex = df[df["type"] == "All"][
         ["Graph", "n", "Coverage", "Pb", "Pv", "Pe", "P", "R"]
     ]
@@ -146,7 +145,6 @@ def main():
     latex.insert(0, "n", col)
     latex = latex.to_latex(index=False, float_format="%.1f")
     print(latex)
-    print(oneout)
 
     ### === Plotting ===
     Ns = df["n"].unique()
@@ -257,7 +255,6 @@ def main():
             oneout_R = oneout[(oneout["n"] == n) & (oneout["type"] == "All")]["R"].iloc[
                 0
             ]
-            print(oneout_R)
             ax.axhline(y=oneout_R, color="red", linestyle="--", linewidth=1)
             if col == 0:
                 ax.text(
